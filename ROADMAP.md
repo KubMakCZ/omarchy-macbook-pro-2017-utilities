@@ -20,7 +20,7 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   commitu `9461ffe` při kontrole.
 - Nainstalované balíčky: `tbar 0.1.0-5`, `t1bridge 0.1.12-1`,
   `t1bridge-dkms 0.1.12-1`, `t1bridge-omarchy 0.2.2-1`.
-- Zdroj `tbar` v repozitáři je `0.1.0-18` (přepínání scén, ovládací tlačítka, automatika podle aplikace, styly barev, vlastní Esc a ikony); nainstalován
+- Zdroj `tbar` v repozitáři je `0.1.0-19` (přepínání scén, ovládací tlačítka, automatika podle aplikace, styly barev, vlastní Esc a ikony); nainstalován
   2026-11-21.
 - Uživatelské služby `t1-touchbar.service` a `omarchy-glance.service` a
   systémová služba `omarchy-mbp-usb-power.service` byly při kontrole aktivní.
@@ -137,6 +137,14 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   (scéna `Ovladani` ho má vypnutý) a export všech sedmi scén odpovídá náhledu
   připravenému na kopii. Uživatel společný pruh na panelu potvrdil; klikáním
   v okně (přepínač „Jen toto rozložení“, úprava pruhu) potvrzeno není.
+- [x] E2 zčásti (`tbar 0.1.0-19`, 2026-12-13): nové okno se seznamem scén,
+  náhledem ve dvou řádcích, položkami a panelem vlastností se záložkami;
+  scény jdou přejmenovat, kopírovat a řadit, vzhled se ukládá při úpravě
+  a zbylo jediné tlačítko „Použít na Touch Bar“. Test načte skutečné okno,
+  ovládá jeho prvky a ověří rozměr 900 × 600. **Uživatel okno ještě
+  nevyzkoušel.** Chybí řazení přetažením, výběr kliknutím do náhledu a krok
+  zpět. Při té práci opravena chyba: editor zavřený během kreslení náhledu
+  sahal do uvolněné paměti a mohl spadnout.
 - [x] E8: `tbar doctor`, pruh s upozorněním v okně a oznámení při selhání
   přepnutí scény (nejvýše jednou za minutu); prošly testy, `doctor` vyzkoušen
   na skutečné konfiguraci, pruh v okně jen testem.

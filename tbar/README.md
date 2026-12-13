@@ -35,8 +35,25 @@ Editor je pod [licencí MIT](../LICENSE); balíček ji instaluje do
 
 ## Použití
 
+Okno má nahoře živý náhled lišty ve dvou řádcích (levá a pravá polovina) a pod
+ním tři části:
+
+- **Rozložení** vlevo: seznam scén. Tlačítka pod ním scénu přidají, zkopírují,
+  posunou v pořadí a smažou. Tečka označuje scénu, která je právě na panelu,
+  ikona okna scénu s pravidlem pro aplikace.
+- **Položky** uprostřed: obsah vybrané scény. „Přidat položku“ otevře dialog
+  s výběrem druhu; u položky jsou „Upravit“, šipky pro pořadí a odebrání.
+- **Vlastnosti** vpravo ve třech záložkách: „Rozložení“ (název, aplikace,
+  společný pruh), „Vzhled“ a „Pruh“.
+
+Změny se ukládají samy, žádné tlačítko „Uložit“ není. Na Touch Bar se dostanou
+až tlačítkem „Použít na Touch Bar“; do té doby je ukazuje jen náhled. Vzhled
+se mění pro všechny scény, se zaškrtnutým „Jen toto rozložení“ jen pro
+vybranou. Okno potřebuje nejméně 900 × 600 bodů.
+
+
 Vyber nebo vytvoř scénu, přidej příkazy či stavy a případně změň jejich
-pořadí. Každá scéna podporuje nejvýše 12 položek. „Použít rozložení“ zapíše
+pořadí. Každá scéna podporuje nejvýše 12 položek. „Použít na Touch Bar“ zapíše
 nastavení pro renderer; samotný výběr scény ji na Touch Bar neaplikuje. Na
 horní vrstvě exportu je přidané `Esc`, na vrstvě Fn `Esc` a F1–F12; jejich
 skutečné fungování závisí na ovladači, rendereru a hardwaru.
@@ -58,7 +75,7 @@ a spuštěním existuje časové okno: **nejde o bezpečnostní záruku**.
 
 ### Hodiny, plochy a výstup příkazu
 
-„Přidat text“ vloží hodiny, přehled ploch Hyprlandu (aktivní je v hranatých
+„Přidat položku“ s druhem „Hodiny nebo text“ vloží hodiny, přehled ploch Hyprlandu (aktivní je v hranatých
 závorkách, vyžaduje `jq`) nebo první řádek výstupu vlastního příkazu,
 obnovovaný po zadaném počtu sekund. Tyto položky spouští renderer sám
 a opakovaně, **i při zamčené obrazovce**, a jejich text je na panelu vidět:
@@ -76,7 +93,7 @@ dostupnost údajů závisí na hardwaru a rendereru.
 
 ### Ovládání hlasitosti, jasu a médií
 
-„Přidat ovládání“ vloží hotovou skupinu tlačítek: hlasitost (ztlumit, −, +),
+„Přidat položku“ s druhem „Ovládací tlačítka“ vloží hotovou skupinu tlačítek: hlasitost (ztlumit, −, +),
 jas displeje (−, +), podsvícení klávesnice (−, +), přehrávač médií nebo
 mikrofon. Tlačítka − a + se při podržení opakují. **Posuvník jako v macOS
 renderer neumí**; jde o tlačítka. Skupina se počítá jako jedna položka scény,
@@ -86,10 +103,10 @@ zamčené obrazovce.
 
 ### Přepínání scén na Touch Baru
 
-„Přidat přepínač rozložení“ vloží tlačítko, které přepne na vybranou scénu
+„Přidat položku“ s druhem „Přepínač rozložení“ vloží tlačítko, které přepne na vybranou scénu
 nebo na další scénu v pořadí. Totéž udělá `tbar next`, který lze dát na
 klávesovou zkratku. Přepínání funguje až poté, co jednu scénu použiješ
-tlačítkem „Použít rozložení“; nevytváří další zálohy a odmítne běžet, pokud
+tlačítkem „Použít na Touch Bar“; nevytváří další zálohy a odmítne běžet, pokud
 konfiguraci rendereru mezitím změnil někdo jiný. `Esc` je v každé scéně, ale
 **tlačítko pro návrat si do cílové scény přidej sám**, jinak se zpět dostaneš
 jen z editoru nebo příkazem `tbar next`.
@@ -120,7 +137,7 @@ například `wtype -M ctrl t -m ctrl` pro nový panel prohlížeče nebo
 Ukázka je složená z náhledů rendereru (zmenšeno na polovinu), shora styly
 `matrix`, `scanner`, `waves`, `stars`, `equalizer`, `plasma` a `pong`.
 
-Řádky „Spořič po (s)“ a „Pozadí lišty“ zapisují do scény volby `screensaver`
+Volby „Spořič po (s)“ a „Pozadí lišty“ na záložce „Vzhled“ zapisují do scény volby `screensaver`
 (sekundy nečinnosti, 0 = vypnuto), `screensaverStyle` (`matrix` běžící znaky,
 `text` plovoucí nápis, `image` plovoucí obrázek; editor nabízí i `scanner`,
 `waves`, `stars`, `equalizer`, `plasma` a `pong` a formát přijme jakýkoli název
@@ -129,7 +146,7 @@ stylu malými písmeny, neznámý styl renderer vykreslí jako `matrix`),
 `screensaverImage` a `backgroundImage` (absolutní cesty k souborům `.png`).
 Barva spořiče se bere z barev scény a mění se s tématem.
 
-Řádek „Zaoblení tlačítek“ nastavuje `keyRadius` (0–26 bodů, 0 = hranatá),
+Skupina „Tlačítka“ na záložce „Vzhled“ nastavuje `keyRadius` (0–26 bodů, 0 = hranatá),
 `keyOpacity` (krytí tlačítek 10–100 %), `keyBorder` (obrys 0–3 body),
 `keyShadow` (stín 0–4 body; stisknuté tlačítko na něj klesne) a
 `backgroundStyle` (animace pod tlačítky, stejné názvy jako styly spořiče). Animace pod tlačítky běží pořád,
@@ -144,7 +161,7 @@ pozadí nezobrazí.
 ### Umístění a šířky
 
 U položky klikni na „Upravit“ a vyber levou, střední nebo pravou část a šířku;
-u grafů navíc styl teček či sloupců, interval a u CPU teplotu. „Přidat mezeru“
+u grafů navíc styl teček či sloupců, interval a u CPU teplotu. Druh „Mezera“
 vloží prázdné místo s nastavitelnou šířkou. Escape zůstává vlevo. Renderer
 umisťuje každou část nezávisle: pokud jsou příliš široké, mohou se překrýt;
 zkontroluj výsledek v náhledu. Skutečné CSS `space-between`, `space-around`
@@ -168,7 +185,7 @@ z aktuálního tématu Omarchy, i vlastního:
 Po použití scény hook při změně tématu bezpečně
 aktualizuje barvy; nezasáhne do konfigurace změněné mimo editor. Když barvy
 přepsat nemůže, pošle oznámení s důvodem (vyžaduje `notify-send`); nejčastěji
-pomůže scénu znovu použít tlačítkem „Použít rozložení“.
+pomůže scénu znovu použít tlačítkem „Použít na Touch Bar“.
 
 „Vlastní barva“ nastaví tlačítkům pevnou barvu `#rrggbb` (například fialová
 `#cba6f7`) na černé liště; text je černý nebo bílý podle jasu barvy. Pevná
@@ -176,7 +193,7 @@ barva se s tématem nemění.
 
 ### Escape, ikony, písmo a ztlumení
 
-Řádek „Escape“ změní vzhled celé scény: vlastní text nebo ikonu klávesy Esc
+Volby „Escape“, „Písmo“ a „Ztlumit po (s)“ na záložce „Vzhled“ mění: vlastní text nebo ikonu klávesy Esc
 (dál posílá Escape), písmo lišty a dobu nečinnosti, po které lišta ztmavne na
 čtvrtinu jasu (0 = nikdy). U tlačítka a přepínače rozložení jde v „Upravit“
 zadat „Ikona místo textu“. Ikona je jeden znak z Nerd Fontu: tlačítko „…“
@@ -193,7 +210,7 @@ barev tlačítek vyžaduje nainstalovaný hook, není vázaná na otevřený edi
 
 ### Předvedení a klávesové zkratky
 
-Pro ukázku v IT komunitě vyber `IT Demo`, potvrď „Použít rozložení“ a ukaž,
+Pro ukázku v IT komunitě vyber `IT Demo`, potvrď „Použít na Touch Bar“ a ukaž,
 jak se při práci mění grafy. Tlačítko `Keys` otevře přehled zkratek; výběr
 jiné scény v editoru a její použití ukáže přizpůsobení. Než začneš nahrávat
 nebo sdílet obrazovku, zkontroluj, zda neobsahuje osobní údaje.
@@ -208,14 +225,14 @@ nebo sdílet obrazovku, zkontroluj, zda neobsahuje osobní údaje.
 
 Vzhled lišty (barvy, Esc, písmo, ztlumení, spořič, pozadí, zaoblení, obrys,
 stín, animace) se od verze `0.1.0-18` ukládá jednou pro všechny scény. Řádky
-vzhledu v okně mění tento společný vzhled; se zaškrtnutým „Jen toto
+na záložce „Vzhled“ mění tento společný vzhled; se zaškrtnutým „Jen toto
 rozložení“ se změna uloží jen vybrané scéně, která se tím od ostatních odliší.
-„Použít tady společný vzhled“ odchylky scény zase zruší.
+„Použít tady společný vzhled“ na záložce „Rozložení“ odchylky scény zase zruší.
 
 „Společný pruh“ je až čtveřice položek, které se zobrazí na pravém konci každé
 scény, podobně jako ovládací pruh Touch Baru v macOS. Položku do něj přesuneš
-z jejího dialogu „Upravit“, odebereš klepnutím na ni v řádku pruhu a v jedné
-scéně ho skryješ volbou „Zobrazit v tomto rozložení“. Pruh se nepočítá do
+z jejího dialogu „Upravit“, odebereš na záložce „Pruh“ a v jedné scéně ho
+skryješ volbou „Zobrazit společný pruh“ na záložce „Rozložení“. Pruh se nepočítá do
 limitu dvanácti položek; při přeplnění se pravá část může překrýt se střední.
 
 ```bash

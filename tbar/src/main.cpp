@@ -360,7 +360,7 @@ int main(int argc, char **argv) {
         return cliError(cliHelp(), json);
     }
     if (arguments.size() > 1 && !((arguments.size() == 2 && arguments[1] == "open")
-                                    || (arguments.size() == 3 && arguments[1] == "--preview")))
+                                    || ((arguments.size() == 3 || arguments.size() == 4) && arguments[1] == "--preview")))
         return cliError(cliHelp(), false);
     QQmlApplicationEngine engine;
     QObject::connect(&desktop, &Desktop::changed, &engine, &QQmlEngine::retranslate);
@@ -368,7 +368,7 @@ int main(int argc, char **argv) {
     engine.rootContext()->setContextProperty("desktop", &desktop);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
-    if (arguments.size() == 3 && arguments[1] == "--preview") {
+    if (arguments.size() >= 3 && arguments[1] == "--preview") {
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         if (!window) return 1;
         const QString target = arguments[2];

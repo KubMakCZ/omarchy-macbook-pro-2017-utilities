@@ -4,6 +4,12 @@
 #include <QJsonDocument>
 #include <QScopeGuard>
 #include <QTemporaryDir>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlPropertyMap>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
 #include <QtTest>
 
 class BackendTests : public QObject {
@@ -24,7 +30,101 @@ private slots:
     void controlsAndSceneSwitching();
     void textItemsBackupsAndDiagnosis();
     void commonAppearanceUpgradeAndStrip();
+    void windowDrivesTheBackend();
 };
+
+// Loads the real window over a throwaway configuration and operates its controls.
+void BackendTests::windowDrivesTheBackend() {
+    QTemporaryDir tmp;
+    // A stand-in renderer that takes its time, so the window closes while a preview is still being drawn.
+    QFile script(tmp.path() + "/omarchy-glance");
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write("#!/bin/sh\nexec /usr/bin/sleep 30\n");
+    script.close();
+    QVERIFY(script.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+    const QByteArray oldPath = qgetenv("PATH");
+    const auto restorePath = qScopeGuard([&] { qputenv("PATH", oldPath); });
+    qputenv("PATH", tmp.path().toUtf8());
+    Backend model(tmp.path() + "/config");
+    QQmlPropertyMap desktop;
+    desktop.insert("accent", "#FFD60A");
+    QQuickStyle::setStyle("Material");
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("backend", &model);
+    engine.rootContext()->setContextProperty("desktop", &desktop);
+    engine.load(QUrl::fromLocalFile(TBAR_QML));
+    QCOMPARE(engine.rootObjects().size(), 1);
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    QVERIFY(window);
+    const auto find = [&](const char *name) {
+        QObject *object = window->findChild<QObject *>(name);
+        if (!object) qWarning("missing object %s", name);
+        return object;
+    };
+    for (const char *name : {"sceneList", "itemList", "previewBox", "addDialog", "addKind", "labelInput", "commandInput",
+                             "keyRadius", "scopeOwn", "sceneName", "duplicateScene", "applyConfirm", "createProfile",
+                             "profileName", "problemBanner", "tabs"})
+        QVERIFY2(find(name), name);
+
+    // At the smallest supported size the preview and the item list are both on screen.
+    window->resize(900, 600);
+    QCoreApplication::processEvents();
+    auto *items = qobject_cast<QQuickItem *>(find("itemList"));
+    auto *preview = qobject_cast<QQuickItem *>(find("previewBox"));
+    const QPointF itemsBottom = items->mapToScene(QPointF(0, items->height()));
+    QVERIFY2(items->height() >= 100, qPrintable(QString::number(items->height())));
+    QVERIFY(itemsBottom.y() <= 600 && preview->mapToScene(QPointF(0, 0)).y() >= 0);
+    QVERIFY(preview->width() > 800);
+    QCOMPARE(find("sceneList")->property("count").toInt(), 1);
+
+    // A new scene, then a button added through the dialog.
+    find("profileName")->setProperty("text", "Okno");
+    QVERIFY(QMetaObject::invokeMethod(find("createProfile"), "accept"));
+    QCOMPARE(model.profiles(), QStringList({"Omarchy", "Okno"}));
+    QCOMPARE(find("sceneList")->property("count").toInt(), 2);
+    QCOMPARE(find("sceneName")->property("text").toString(), QString("Okno"));
+    find("labelInput")->setProperty("text", "Prvni");
+    find("commandInput")->setProperty("text", "true");
+    QVERIFY(QMetaObject::invokeMethod(find("addDialog"), "accept"));
+    find("labelInput")->setProperty("text", "Druhy");
+    find("commandInput")->setProperty("text", "false");
+    QVERIFY(QMetaObject::invokeMethod(find("addDialog"), "accept"));
+    QCOMPARE(model.buttons().size(), 2);
+    QCOMPARE(items->property("count").toInt(), 2);
+    // A refused item changes nothing.
+    find("labelInput")->setProperty("text", "");
+    QVERIFY(QMetaObject::invokeMethod(find("addDialog"), "accept"));
+    QCOMPARE(model.buttons().size(), 2);
+    QVERIFY(QMetaObject::invokeMethod(find("addDialog"), "reject"));
+    QVERIFY(model.moveButton(1, 0));
+    QCOMPARE(items->property("count").toInt(), 2);
+    QCOMPARE(model.buttons().first().toMap().value("label").toString(), QString("Druhy"));
+
+    // The look is saved as it is edited: for every scene, or for this one with the box ticked.
+    find("keyRadius")->setProperty("value", 12);
+    QVERIFY(QMetaObject::invokeMethod(find("keyRadius"), "valueModified"));
+    QCOMPARE(model.commonAppearance().value("keyRadius").toInt(), 12);
+    QCOMPARE(model.exportProfile("Omarchy").value("keyRadius").toInt(), 12);
+    find("scopeOwn")->setProperty("checked", true);
+    find("keyRadius")->setProperty("value", 20);
+    QVERIFY(QMetaObject::invokeMethod(find("keyRadius"), "valueModified"));
+    QCOMPARE(model.commonAppearance().value("keyRadius").toInt(), 12);
+    QCOMPARE(model.exportProfile("Okno").value("keyRadius").toInt(), 20);
+    QCOMPARE(model.exportProfile("Omarchy").value("keyRadius").toInt(), 12);
+    QVERIFY(model.ownLook());
+
+    // Copy, rename by the name field, apply.
+    QVERIFY(QMetaObject::invokeMethod(find("duplicateScene"), "clicked"));
+    QCOMPARE(model.profiles(), QStringList({"Omarchy", "Okno", "Okno 2"}));
+    find("sceneName")->setProperty("text", "Kopie");
+    QVERIFY(QMetaObject::invokeMethod(find("sceneName"), "editingFinished"));
+    QCOMPARE(model.profiles().last(), QString("Kopie"));
+    QVERIFY(QMetaObject::invokeMethod(find("applyConfirm"), "accept"));
+    QCOMPARE(model.appliedProfile(), QString("Kopie"));
+    QVERIFY(QFile::exists(tmp.path() + "/config/omarchy-glance/touchbar.json"));
+    for (const auto &check : model.diagnose())
+        QVERIFY(check.toMap().value("id") != "layout" || check.toMap().value("status") == "ok");
+}
 
 void BackendTests::commonAppearanceUpgradeAndStrip() {
     QTemporaryDir tmp;
@@ -145,18 +245,44 @@ void BackendTests::textItemsBackupsAndDiagnosis() {
         QVERIFY(check.toMap().value("id") != "layout" || check.toMap().value("status") == "ok");
     // Thirty saves with a backup leave only the newest twenty.
     const QByteArray before = [&] { QFile f(tmp.path() + "/tbar/profiles.json"); f.open(QIODevice::ReadOnly); return f.readAll(); }();
-    for (int i = 0; i < 30; ++i) QVERIFY(model.setThemeStyle(i % 2 ? "auto" : "tinted", true));
+    for (int i = 0; i < 30; ++i) {
+        Backend session(tmp.path());  // one session keeps one backup, so thirty sessions try to keep thirty
+        QVERIFY(session.setThemeStyle(i % 2 ? "auto" : "tinted", true));
+        QVERIFY(session.setThemeStyle("blue", true));
+        QVERIFY(session.setThemeStyle(i % 2 ? "auto" : "tinted", true));
+    }
     QCOMPARE(QDir(tmp.path() + "/tbar").entryList({"profiles.json.backup-*"}).size(), 20);
+    Backend fresh(tmp.path());
+    QCOMPARE(fresh.themeStyle(), QString("auto"));
     int profileBackups = 0;
     for (const auto &backup : model.backups()) profileBackups += backup.toMap().value("file") == "profiles";
     QCOMPARE(profileBackups, 20);
     // Restoring a backup brings back its exact scenes and keeps the current ones as a backup.
     QVERIFY(QFile::copy(tmp.path() + "/tbar/profiles.json", tmp.path() + "/tbar/profiles.json.backup-known"));
-    QVERIFY(model.setThemeStyle("magenta", true));
-    QVERIFY(!model.restoreBackup("../profiles.json"));
-    QVERIFY(!model.restoreBackup("missing"));
-    QVERIFY(model.restoreBackup("known"));
-    QCOMPARE(model.themeStyle(), QString("auto"));
+    QVERIFY(fresh.setThemeStyle("magenta", true));
+    QVERIFY(!fresh.restoreBackup("../profiles.json"));
+    QVERIFY(!fresh.restoreBackup("missing"));
+    QVERIFY(fresh.restoreBackup("known"));
+    QCOMPARE(fresh.themeStyle(), QString("auto"));
+    // Scenes can be renamed, copied and reordered; keys that point at a scene follow its new name.
+    QVERIFY(fresh.addProfile("Target"));
+    QVERIFY(fresh.selectProfile("Omarchy"));
+    QVERIFY(fresh.addSceneButton("Go", "Target"));
+    QVERIFY(fresh.setApps("firefox"));
+    QVERIFY(fresh.duplicateProfile());
+    QCOMPARE(fresh.profiles(), QStringList({"Omarchy", "Omarchy 2", "Target"}));
+    QVERIFY(fresh.apps().isEmpty());
+    QVERIFY(fresh.selectProfile("Target"));
+    QVERIFY(fresh.applyProfile("Target"));
+    QVERIFY(!fresh.renameProfile("Omarchy"));
+    QVERIFY(fresh.renameProfile("Cil"));
+    QCOMPARE(fresh.appliedProfile(), QString("Cil"));
+    QCOMPARE(fresh.profile("Omarchy").value("buttons").toArray().last().toObject().value("command").toString(), QString("Cil"));
+    QVERIFY(fresh.moveProfile(2, 0));
+    QCOMPARE(fresh.profiles(), QStringList({"Cil", "Omarchy", "Omarchy 2"}));
+    QCOMPARE(fresh.selected(), 0);
+    QCOMPARE(fresh.scenes().first().toMap().value("applied").toBool(), true);
+    QCOMPARE(fresh.scenes()[1].toMap().value("apps").toBool(), true);
     Q_UNUSED(before);
 }
 
@@ -606,5 +732,5 @@ void BackendTests::themedLayoutFollowsChangesSafely() {
     QVERIFY(config.readAll().endsWith(" "));
 }
 
-QTEST_GUILESS_MAIN(BackendTests)
+QTEST_MAIN(BackendTests)
 #include "tbar_tests.moc"

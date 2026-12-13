@@ -16,6 +16,11 @@ od textu níže. Odlišnosti scény se neukládají do vnořeného objektu
 „vynechat“ a zároveň tím přebít společnou hodnotu, znamená prázdný text, `0`
 nebo `"keyOpacity": 100` ve scéně „tady nic“.
 
+**Poznámka 2026-12-13, E2:** první část je v `tbar 0.1.0-19`. Náhled je oproti
+textu níže nahoře přes celou šířku okna a ve dvou řádcích (levá a pravá
+polovina lišty), protože lišta je příliš široká na to, aby byla čitelná ve
+středním sloupci. Krok zpět, přetahování a výběr v náhledu zbývají.
+
 U každého návrhu je uvedeno, kde se musí pracovat:
 
 - **editor**: stačí změna `tbar`, funguje s původním rendererem omarchy-glance;

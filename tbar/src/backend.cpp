@@ -186,6 +186,8 @@ Backend::Backend(const QString &configHome, QObject *parent)
     m_previewTimeout.setInterval(15000);
     connect(&m_previewTimer, &QTimer::timeout, this, &Backend::updatePreview);
     connect(&m_previewTimeout, &QTimer::timeout, &m_previewProcess, &QProcess::kill);
+    connect(this, &Backend::changed, this, &Backend::scenesChanged);
+    connect(this, &Backend::appliedChanged, this, &Backend::scenesChanged);
     connect(this, &Backend::changed, this, &Backend::problemChanged);
     connect(this, &Backend::appliedChanged, this, &Backend::problemChanged);
     connect(this, &Backend::changed, this, [this] {
@@ -399,6 +401,17 @@ bool Backend::setCommonAppearance(const QJsonObject &appearance) {
     return save(m_profiles, m_selected, true, &appearance);
 }
 
+// A preview still being drawn must not report back into members that are
+// already gone: its signals are cut before the process is stopped.
+Backend::~Backend() {
+    m_previewProcess.disconnect();
+    m_previewTimeout.disconnect();
+    if (m_previewProcess.state() != QProcess::NotRunning) {
+        m_previewProcess.kill();
+        m_previewProcess.waitForFinished(2000);
+    }
+}
+
 QStringList Backend::profiles() const {
     QStringList result;
     for (const auto &profile : m_profiles)
@@ -498,7 +511,9 @@ bool Backend::save(const QJsonArray &profiles, int selected, bool backup, const 
     QLockFile lock(m_home + "/tbar/profiles.lock");
     if (!lock.tryLock(1000)) return fail(tr("Profiles are busy."));
     if (!profilesUnchanged()) return false;
-    if ((backup || m_upgrade) && m_profilesOnDisk) {
+    // One editor session keeps one backup: the scenes as they were before its first big change.
+    if (((backup && !m_backedUp) || m_upgrade) && m_profilesOnDisk) {
+        m_backedUp = true;
         const QString copy = path + ".backup-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
         if (!QFile::copy(path, copy)) return fail(tr("Could not back up profiles."));
         pruneBackups(m_home + "/tbar", "profiles.json.backup-*");
@@ -702,7 +717,85 @@ bool Backend::deleteProfile() {
     if (m_profiles.size() <= 1) return fail(tr("At least one profile is required."));
     QJsonArray updated = m_profiles;
     updated.removeAt(m_selected);
-    return save(updated, qMin(m_selected, int(updated.size()) - 1));
+    return save(updated, qMin(m_selected, int(updated.size()) - 1), true);
+}
+
+bool Backend::renameProfile(const QString &name) {
+    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
+    const QString value = name.trimmed(), old = profiles().value(m_selected);
+    if (value == old) return true;
+    if (value.isEmpty() || value.size() > 40 || profiles().contains(value))
+        return fail(tr("Choose a unique profile name (up to 40 characters)."));
+    QJsonArray updated = m_profiles;
+    // Keys that switch to this scene follow its new name.
+    for (int index = 0; index < updated.size(); ++index) {
+        QJsonObject scene = updated[index].toObject();
+        if (index == m_selected) scene.insert("name", value);
+        QJsonArray items = scene.value("buttons").toArray();
+        for (int item = 0; item < items.size(); ++item) {
+            QJsonObject button = items[item].toObject();
+            if (button.value("kind").toString() == "scene" && button.value("command").toString() == old) {
+                button.insert("command", value);
+                items[item] = button;
+            }
+        }
+        scene.insert("buttons", items);
+        updated[index] = scene;
+    }
+    const QJsonObject remembered = state();
+    if (!save(updated, m_selected, true)) return false;
+    if (remembered.value("applied").toString() == old || remembered.value("manual").toString() == old) {
+        QJsonObject renamed = remembered;
+        for (const QString key : {"applied", "manual"})
+            if (renamed.value(key).toString() == old) renamed.insert(key, value);
+        QString error;
+        if (!writeJson(m_home + "/tbar/state.json", renamed, &error))
+            return fail(tr("Layout applied, but its state could not be saved: %1").arg(error));
+        emit appliedChanged();
+    }
+    return true;
+}
+
+bool Backend::duplicateProfile() {
+    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
+    QJsonObject copy = m_profiles[m_selected].toObject();
+    const QString base = copy.value("name").toString().left(36);
+    QString name;
+    for (int number = 2; number < 100 && (name.isEmpty() || profiles().contains(name)); ++number)
+        name = QString("%1 %2").arg(base).arg(number);
+    if (profiles().contains(name)) return fail(tr("Choose a unique profile name (up to 40 characters)."));
+    copy.insert("name", name);
+    copy.remove("apps");  // two scenes for the same application would compete
+    QJsonArray updated = m_profiles;
+    updated.insert(m_selected + 1, copy);
+    return save(updated, m_selected + 1);
+}
+
+bool Backend::moveProfile(int from, int to) {
+    if (from < 0 || to < 0 || from >= m_profiles.size() || to >= m_profiles.size() || from == to) return false;
+    QJsonArray updated = m_profiles;
+    const QJsonValue scene = updated.takeAt(from);
+    updated.insert(to, scene);
+    const QString current = profiles().value(m_selected);
+    int selected = 0;
+    for (int index = 0; index < updated.size(); ++index)
+        if (updated[index].toObject().value("name").toString() == current) selected = index;
+    return save(updated, selected);
+}
+
+QVariantList Backend::scenes() const {
+    QVariantList result;
+    const QString applied = appliedProfile();
+    for (const auto &value : m_profiles) {
+        const QJsonObject scene = value.toObject();
+        bool own = false;
+        for (const QString &key : appearanceKeys) own = own || scene.contains(key);
+        result.append(QVariantMap{{"name", scene.value("name").toString()},
+                                  {"applied", scene.value("name").toString() == applied},
+                                  {"apps", !scene.value("apps").toArray().isEmpty()}, {"ownLook", own},
+                                  {"items", scene.value("buttons").toArray().size()}});
+    }
+    return result;
 }
 
 bool Backend::addButton(const QString &label, const QString &command) {

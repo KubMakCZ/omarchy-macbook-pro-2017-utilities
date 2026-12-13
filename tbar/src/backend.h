@@ -26,6 +26,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap saver READ saver NOTIFY changed)
     Q_PROPERTY(QVariantMap keys READ keys NOTIFY changed)
     Q_PROPERTY(bool ownLook READ ownLook NOTIFY changed)
+    Q_PROPERTY(QVariantList scenes READ scenes NOTIFY scenesChanged)
     Q_PROPERTY(QVariantList stripItems READ stripItems NOTIFY changed)
     Q_PROPERTY(bool stripEnabled READ stripEnabled NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
@@ -34,6 +35,7 @@ class Backend : public QObject {
 
 public:
     explicit Backend(const QString &configHome = {}, QObject *parent = nullptr);
+    ~Backend() override;
     QStringList profiles() const;
     QVariantList buttons() const;
     int selected() const { return m_selected; }
@@ -75,6 +77,10 @@ public:
     Q_INVOKABLE bool select(int index);
     Q_INVOKABLE bool addProfile(const QString &name);
     Q_INVOKABLE bool deleteProfile();
+    Q_INVOKABLE bool renameProfile(const QString &name);
+    Q_INVOKABLE bool duplicateProfile();
+    Q_INVOKABLE bool moveProfile(int from, int to);
+    QVariantList scenes() const;
     Q_INVOKABLE bool addButton(const QString &label, const QString &command);
     Q_INVOKABLE bool addStatus(const QString &kind, const QString &label, const QString &argument);
     Q_INVOKABLE bool addWidget(const QString &kind);
@@ -112,6 +118,7 @@ signals:
     void previewChanged();
     void appliedChanged();
     void problemChanged();
+    void scenesChanged();
 
 private:
     bool save(const QJsonArray &profiles, int selected, bool backup = false, const QJsonObject *appearance = nullptr);
@@ -128,6 +135,7 @@ private:
     QJsonArray m_profiles;
     QJsonObject m_appearance;  // shared by all scenes, including the strip
     bool m_upgrade = false;    // loaded from a version 1 file
+    bool m_backedUp = false;   // this session already saved its backup
     int m_selected = 0;
     QString m_message;
     QTemporaryDir m_previewDir;
