@@ -132,8 +132,10 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   soubor se scénami ve verzi 2 s automatickým převodem a zálohou. Na kopii
   sedmi scén testovaného stroje byl export každé scény starou verzí a novou
   verzí před převodem i po něm shodný. Okno má přepínač „Jen toto rozložení“
-  místo tlačítek „Použít pro všechna rozložení“; ověřeno testy a snímkem okna,
-  **klikáním v okně a na panelu nepotvrzeno**.
+  místo tlačítek „Použít pro všechna rozložení“; ověřeno testy a snímkem okna.
+  Skutečné scény jsou převedené, „Scena“ a hodiny jsou ve společném pruhu
+  (scéna `Ovladani` ho má vypnutý) a export všech sedmi scén odpovídá náhledu
+  připravenému na kopii; **klikáním v okně a na panelu nepotvrzeno**.
 - [x] E8: `tbar doctor`, pruh s upozorněním v okně a oznámení při selhání
   přepnutí scény (nejvýše jednou za minutu); prošly testy, `doctor` vyzkoušen
   na skutečné konfiguraci, pruh v okně jen testem.
