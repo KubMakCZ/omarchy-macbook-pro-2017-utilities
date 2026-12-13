@@ -9,6 +9,13 @@ stav do ROADMAP a tento soubor se jen doplní datovanou poznámkou.
 **Poznámka 2026-12-13:** první krok (E6, část E7 a E8) je v `tbar 0.1.0-17`;
 co z něj chybí a co je ověřeno, uvádí ROADMAP.
 
+**Poznámka 2026-12-13, E1 a E3:** hotové v `tbar 0.1.0-18` se dvěma odchylkami
+od textu níže. Odlišnosti scény se neukládají do vnořeného objektu
+`appearance`, ale přímo mezi pole scény, takže formát jedné scény pro
+`validate`, `import` a `show` zůstal beze změny. A protože pole scény nejde
+„vynechat“ a zároveň tím přebít společnou hodnotu, znamená prázdný text, `0`
+nebo `"keyOpacity": 100` ve scéně „tady nic“.
+
 U každého návrhu je uvedeno, kde se musí pracovat:
 
 - **editor**: stačí změna `tbar`, funguje s původním rendererem omarchy-glance;

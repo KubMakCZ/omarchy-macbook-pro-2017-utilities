@@ -39,6 +39,21 @@ the current scenes as a new one.
 Touch Bar. `tbar restore --json` returns to the layout that existed before
 tbar was first used, and refuses if that layout was changed outside tbar.
 
+## Common appearance
+
+How the bar looks is stored once, for all scenes: `tbar appearance show --json`
+prints it and `tbar appearance set FILE --json` replaces it (after a backup).
+It takes the appearance fields listed below (`theme`, `escLabel`, `escIcon`,
+`font`, `idleDim`, `screensaver*`, `backgroundImage`, `backgroundStyle`,
+`key*`) and `strip`: up to 4 items, same format as scene items, shown at the
+right end of every scene. To change the look everywhere, edit this object, not
+each scene.
+
+A scene repeats an appearance field only to differ from the common value; an
+empty string, `0` or `"keyOpacity": 100` there means "none in this scene".
+`"strip": false` in a scene hides the common strip there. `tbar show NAME`
+prints only the scene's own fields; `tbar export NAME` shows the result.
+
 ## Profile format
 
 ```json

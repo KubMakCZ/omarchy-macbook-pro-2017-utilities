@@ -45,6 +45,36 @@ const QStringList vivid{"accent", "red", "orange", "yellow", "green", "cyan", "b
 const QStringList themeStyles = QStringList{"auto", "tinted"} + vivid;
 
 const QRegularExpression hexColor("^#[0-9a-fA-F]{6}$");
+// Fields describing how the bar looks. The common appearance holds them once;
+// a scene repeats only the ones in which it differs.
+const QStringList appearanceKeys{"theme", "escLabel", "escIcon", "font", "idleDim", "screensaver",
+                                 "screensaverStyle", "screensaverText", "screensaverImage", "backgroundImage",
+                                 "backgroundStyle", "keyRadius", "keyOpacity", "keyBorder", "keyShadow"};
+
+// An empty text, zero, or full opacity: "nothing here", also over a common value.
+bool isNone(const QString &key, const QJsonValue &value) {
+    return (value.isString() && value.toString().isEmpty())
+        || (value.isDouble() && (key == "keyOpacity" ? value.toInt() == 100 : value.toInt() == 0));
+}
+
+// Version 1 files kept the look in every scene. Whatever all scenes share
+// becomes the common appearance, so each scene's result stays the same.
+QJsonObject liftAppearance(QJsonArray *scenes) {
+    QJsonObject common;
+    for (const QString &key : appearanceKeys) {
+        const QJsonValue first = scenes->at(0).toObject().value(key);
+        bool shared = !first.isUndefined();
+        for (const auto &scene : *scenes) shared = shared && scene.toObject().value(key) == first;
+        if (!shared) continue;
+        common.insert(key, first);
+        for (int index = 0; index < scenes->size(); ++index) {
+            QJsonObject scene = scenes->at(index).toObject();
+            scene.remove(key);
+            (*scenes)[index] = scene;
+        }
+    }
+    return common;
+}
 
 bool validTheme(const QString &style) {
     return themeStyles.contains(style) || hexColor.match(style).hasMatch();
@@ -208,8 +238,10 @@ Backend::Backend(const QString &configHome, QObject *parent)
     m_profilesHash = hash(profileData);
     const QJsonDocument doc = QJsonDocument::fromJson(profileData, &parse);
     const QJsonObject root = doc.object();
-    if (parse.error != QJsonParseError::NoError || root.value("version").toInt() != 1
-        || !root.value("profiles").isArray() || root.value("profiles").toArray().isEmpty()) {
+    const int version = root.value("version").toInt();
+    if (parse.error != QJsonParseError::NoError || (version != 1 && version != 2)
+        || !root.value("profiles").isArray() || root.value("profiles").toArray().isEmpty()
+        || (version == 2 && !validateAppearance(root.value("appearance").toObject()).isEmpty())) {
         m_message = tr("Profiles are invalid. The file was not changed.");
         return;
     }
@@ -246,7 +278,125 @@ Backend::Backend(const QString &configHome, QObject *parent)
         }
     }
     m_profiles = profiles;
+    if (version == 1) {
+        m_appearance = liftAppearance(&m_profiles);
+        m_upgrade = true;  // the first save rewrites the file as version 2, after a backup
+    } else {
+        m_appearance = root.value("appearance").toObject();
+    }
     m_selected = qBound(0, root.value("selected").toInt(), int(m_profiles.size()) - 1);
+}
+
+QJsonObject Backend::effective(int index) const {
+    if (index < 0 || index >= m_profiles.size()) return {};
+    QJsonObject scene = m_profiles[index].toObject();
+    for (const QString &key : appearanceKeys) {
+        if (!scene.contains(key) && m_appearance.contains(key)) scene.insert(key, m_appearance.value(key));
+        if (isNone(key, scene.value(key))) scene.remove(key);
+    }
+    return scene;
+}
+
+QString Backend::validateAppearance(const QJsonObject &appearance) {
+    for (auto it = appearance.begin(); it != appearance.end(); ++it)
+        if (it.key() != "strip" && !appearanceKeys.contains(it.key())) return "Unknown appearance field: " + it.key();
+    if (appearance.contains("strip") && (!appearance.value("strip").isArray()
+        || appearance.value("strip").toArray().size() > 4))
+        return "strip must be an array of at most 4 items";
+    QJsonObject probe = appearance;
+    probe.remove("strip");
+    probe.insert("name", "appearance");
+    probe.insert("buttons", appearance.value("strip").toArray());
+    return validateProfile(probe).replace("buttons[", "strip[");
+}
+
+// Writes appearance fields either to the common appearance or to the selected
+// scene, where a value equal to the common one is not repeated.
+bool Backend::setAppearance(const QJsonObject &values, bool common, const QString &error) {
+    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
+    QJsonArray scenes = m_profiles;
+    QJsonObject appearance = m_appearance;
+    QJsonObject scene = scenes[m_selected].toObject();
+    for (auto it = values.begin(); it != values.end(); ++it) {
+        if (common) {
+            if (isNone(it.key(), it.value())) appearance.remove(it.key());
+            else appearance.insert(it.key(), it.value());
+        } else if (it.value() == appearance.value(it.key())
+                   || (isNone(it.key(), it.value()) && !appearance.contains(it.key()))) {
+            scene.remove(it.key());
+        } else {
+            scene.insert(it.key(), it.value());
+        }
+    }
+    scenes[m_selected] = scene;
+    if (!validateAppearance(appearance).isEmpty() || !validateProfile(scene).isEmpty()) return fail(error);
+    return save(scenes, m_selected, common, &appearance);
+}
+
+bool Backend::ownLook() const {
+    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
+    for (const QString &key : appearanceKeys)
+        if (m_profiles[m_selected].toObject().contains(key)) return true;
+    return false;
+}
+
+bool Backend::clearOwnLook() {
+    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
+    QJsonArray scenes = m_profiles;
+    QJsonObject scene = scenes[m_selected].toObject();
+    for (const QString &key : appearanceKeys) scene.remove(key);
+    scenes[m_selected] = scene;
+    return save(scenes, m_selected, true);
+}
+
+QVariantList Backend::stripItems() const { return m_appearance.value("strip").toArray().toVariantList(); }
+
+bool Backend::stripEnabled() const {
+    return m_selected >= 0 && m_selected < m_profiles.size()
+        && m_profiles[m_selected].toObject().value("strip") != QJsonValue(false);
+}
+
+bool Backend::setStripEnabled(bool enabled) {
+    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
+    QJsonArray scenes = m_profiles;
+    QJsonObject scene = scenes[m_selected].toObject();
+    if (enabled) scene.remove("strip");
+    else scene.insert("strip", false);
+    scenes[m_selected] = scene;
+    return save(scenes, m_selected);
+}
+
+bool Backend::moveToStrip(int index) {
+    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
+    QJsonArray scenes = m_profiles;
+    QJsonObject scene = scenes[m_selected].toObject();
+    QJsonArray items = scene.value("buttons").toArray(), strip = m_appearance.value("strip").toArray();
+    if (index < 0 || index >= items.size()) return false;
+    if (strip.size() >= 4) return fail(tr("The common strip holds at most 4 items."));
+    QJsonObject item = items.takeAt(index).toObject();
+    item.remove("section");
+    strip.append(item);
+    scene.insert("buttons", items);
+    scenes[m_selected] = scene;
+    QJsonObject appearance = m_appearance;
+    appearance.insert("strip", strip);
+    return save(scenes, m_selected, true, &appearance);
+}
+
+bool Backend::removeFromStrip(int index) {
+    QJsonArray strip = m_appearance.value("strip").toArray();
+    if (index < 0 || index >= strip.size()) return false;
+    strip.removeAt(index);
+    QJsonObject appearance = m_appearance;
+    if (strip.isEmpty()) appearance.remove("strip");
+    else appearance.insert("strip", strip);
+    return save(m_profiles, m_selected, true, &appearance);
+}
+
+bool Backend::setCommonAppearance(const QJsonObject &appearance) {
+    const QString error = validateAppearance(appearance);
+    if (!error.isEmpty()) return fail(error);
+    return save(m_profiles, m_selected, true, &appearance);
 }
 
 QStringList Backend::profiles() const {
@@ -265,23 +415,11 @@ bool Backend::rendererAvailable() const {
     return !QStandardPaths::findExecutable("omarchy-glance").isEmpty();
 }
 
-QString Backend::themeStyle() const {
-    if (m_selected < 0 || m_selected >= m_profiles.size()) return {};
-    return m_profiles[m_selected].toObject().value("theme").toString();
-}
+QString Backend::themeStyle() const { return effective(m_selected).value("theme").toString(); }
 
 bool Backend::setThemeStyle(const QString &style, bool everywhere) {
-    if (m_selected < 0 || m_selected >= m_profiles.size()
-        || (!style.isEmpty() && !validTheme(style))) return false;
-    QJsonArray updated = m_profiles;
-    for (int index = 0; index < updated.size(); ++index) {
-        if (!everywhere && index != m_selected) continue;
-        QJsonObject profile = updated[index].toObject();
-        if (style.isEmpty()) profile.remove("theme");
-        else profile.insert("theme", style);
-        updated[index] = profile;
-    }
-    return save(updated, m_selected, everywhere);
+    if (!style.isEmpty() && !validTheme(style)) return false;
+    return setAppearance({{"theme", style}}, everywhere, tr("Choose one of the offered colour styles."));
 }
 
 bool Backend::setThemeAuto(bool enabled) { return setThemeStyle(enabled ? "auto" : "", false); }
@@ -352,7 +490,7 @@ bool Backend::profilesUnchanged() {
     return true;
 }
 
-bool Backend::save(const QJsonArray &profiles, int selected, bool backup) {
+bool Backend::save(const QJsonArray &profiles, int selected, bool backup, const QJsonObject *appearance) {
     if (m_profiles.isEmpty())
         return fail(tr("Profiles are invalid. The file was not changed."));
     const QString path = m_home + "/tbar/profiles.json";
@@ -360,18 +498,21 @@ bool Backend::save(const QJsonArray &profiles, int selected, bool backup) {
     QLockFile lock(m_home + "/tbar/profiles.lock");
     if (!lock.tryLock(1000)) return fail(tr("Profiles are busy."));
     if (!profilesUnchanged()) return false;
-    if (backup && m_profilesOnDisk) {
+    if ((backup || m_upgrade) && m_profilesOnDisk) {
         const QString copy = path + ".backup-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
         if (!QFile::copy(path, copy)) return fail(tr("Could not back up profiles."));
         pruneBackups(m_home + "/tbar", "profiles.json.backup-*");
     }
     QString error;
-    const QJsonObject data{{"version", 1}, {"selected", selected}, {"profiles", profiles}};
+    const QJsonObject look = appearance ? *appearance : m_appearance;
+    const QJsonObject data{{"version", 2}, {"selected", selected}, {"appearance", look}, {"profiles", profiles}};
     if (!writeJson(path, data, &error))
         return fail(tr("Could not save profiles: %1").arg(error));
     m_profilesOnDisk = true;
     m_profilesHash = hash(QJsonDocument(data).toJson());
     m_profiles = profiles;
+    m_appearance = look;
+    m_upgrade = false;
     m_selected = selected;
     setMessage(tr("Profiles saved."));
     emit changed();
@@ -384,8 +525,12 @@ QJsonObject Backend::profile(const QString &name) const {
     return {};
 }
 
-QString Backend::validateProfile(const QJsonObject &profile) {
-    const QStringList profileKeys{"name", "theme", "apps", "buttons", "escLabel", "escIcon", "font", "idleDim",
+QString Backend::validateProfile(const QJsonObject &input) {
+    QJsonObject profile = input;
+    for (const QString &key : appearanceKeys)
+        if (profile.value(key).isString() && profile.value(key).toString().isEmpty()) profile.remove(key);
+    if (profile.contains("strip") && !profile.value("strip").isBool()) return "strip must be true or false";
+    const QStringList profileKeys{"name", "theme", "apps", "buttons", "strip", "escLabel", "escIcon", "font", "idleDim",
                                   "screensaver", "screensaverStyle", "screensaverText", "screensaverImage",
                                   "backgroundImage", "backgroundStyle", "keyRadius", "keyOpacity",
                                   "keyBorder", "keyShadow"};
@@ -707,14 +852,16 @@ bool Backend::restoreBackup(const QString &id) {
     QFile source(path + ".backup-" + id);
     if (QFileInfo(source.fileName()).isSymLink() || !source.open(QIODevice::ReadOnly)) return fail(tr("Backup not found."));
     const QJsonObject root = QJsonDocument::fromJson(source.readAll()).object();
+    const int version = root.value("version").toInt();
     QJsonArray scenes = root.value("profiles").toArray();
-    if (root.value("version").toInt() != 1 || scenes.isEmpty()) return fail(tr("The backup is not a valid profiles file."));
+    if ((version != 1 && version != 2) || scenes.isEmpty()) return fail(tr("The backup is not a valid profiles file."));
     for (const auto &scene : scenes)
-        if (!scene.isObject() || scene.toObject().value("name").toString().isEmpty()
-            || !scene.toObject().value("buttons").isArray())
+        if (!scene.isObject() || !validateProfile(scene.toObject()).isEmpty())
             return fail(tr("The backup is not a valid profiles file."));
+    const QJsonObject appearance = version == 1 ? liftAppearance(&scenes) : root.value("appearance").toObject();
+    if (!validateAppearance(appearance).isEmpty()) return fail(tr("The backup is not a valid profiles file."));
     // The current scenes are backed up first, so a restore can itself be undone.
-    return save(scenes, qBound(0, root.value("selected").toInt(), int(scenes.size()) - 1), true);
+    return save(scenes, qBound(0, root.value("selected").toInt(), int(scenes.size()) - 1), true, &appearance);
 }
 
 QVariantList Backend::diagnose() const {
@@ -745,8 +892,8 @@ QVariantList Backend::diagnose() const {
     }
     bool themed = false, apps = false, wtype = false;
     QStringList missing;
-    for (const auto &value : m_profiles) {
-        const QJsonObject scene = value.toObject();
+    for (int index = 0; index < m_profiles.size(); ++index) {
+        const QJsonObject scene = effective(index);
         themed = themed || themeStyles.contains(scene.value("theme").toString());
         apps = apps || !scene.value("apps").toArray().isEmpty();
         for (const QString key : {"screensaverImage", "backgroundImage"})
@@ -805,8 +952,7 @@ QString Backend::apps() const {
 }
 
 QVariantMap Backend::saver() const {
-    if (m_selected < 0 || m_selected >= m_profiles.size()) return {};
-    const QJsonObject scene = m_profiles[m_selected].toObject();
+    const QJsonObject scene = effective(m_selected);
     return {{"seconds", scene.value("screensaver").toInt()},
             {"style", scene.value("screensaverStyle").toString("matrix")},
             {"text", scene.value("screensaverText").toString()},
@@ -816,88 +962,39 @@ QVariantMap Backend::saver() const {
 
 bool Backend::setSaver(int seconds, const QString &style, const QString &text, const QString &image,
                        const QString &background, bool everywhere) {
-    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
-    QJsonArray updated = m_profiles;
-    for (int index = 0; index < updated.size(); ++index) {
-        if (!everywhere && index != m_selected) continue;
-        QJsonObject scene = updated[index].toObject();
-        const QList<QPair<QString, QString>> texts{{"screensaverText", text.trimmed()},
-            {"screensaverImage", image.trimmed()}, {"backgroundImage", background.trimmed()}};
-        for (const auto &item : texts) {
-            if (item.second.isEmpty()) scene.remove(item.first);
-            else scene.insert(item.first, item.second);
-        }
-        if (seconds > 0) {
-            scene.insert("screensaver", seconds);
-            scene.insert("screensaverStyle", style);
-        } else {
-            scene.remove("screensaver");
-            scene.remove("screensaverStyle");
-        }
-        if (!validateProfile(scene).isEmpty())
-            return fail(tr("Check the screensaver time, style and text; images are absolute paths to .png files."));
-        for (const QString &path : {image.trimmed(), background.trimmed()})
-            if (!path.isEmpty() && !QFileInfo(path).isFile())
-                return fail(tr("Image not found: %1").arg(path));
-        updated[index] = scene;
-    }
-    return save(updated, m_selected, everywhere);
+    for (const QString &path : {image.trimmed(), background.trimmed()})
+        if (path.startsWith('/') && path.endsWith(".png", Qt::CaseInsensitive) && !QFileInfo(path).isFile())
+            return fail(tr("Image not found: %1").arg(path));
+    return setAppearance({{"screensaver", seconds}, {"screensaverStyle", seconds > 0 ? style : QString()},
+                          {"screensaverText", text.trimmed()}, {"screensaverImage", image.trimmed()},
+                          {"backgroundImage", background.trimmed()}}, everywhere,
+                         tr("Check the screensaver time, style and text; images are absolute paths to .png files."));
 }
 
 QVariantMap Backend::keys() const {
-    if (m_selected < 0 || m_selected >= m_profiles.size()) return {};
-    const QJsonObject scene = m_profiles[m_selected].toObject();
+    const QJsonObject scene = effective(m_selected);
     return {{"radius", scene.value("keyRadius").toInt()}, {"opacity", scene.value("keyOpacity").toInt(100)},
             {"animation", scene.value("backgroundStyle").toString()},
             {"border", scene.value("keyBorder").toInt()}, {"shadow", scene.value("keyShadow").toInt()}};
 }
 
 bool Backend::setKeys(int radius, int opacity, const QString &animation, int border, int shadow, bool everywhere) {
-    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
-    QJsonArray updated = m_profiles;
-    for (int index = 0; index < updated.size(); ++index) {
-        if (!everywhere && index != m_selected) continue;
-        QJsonObject scene = updated[index].toObject();
-        if (radius > 0) scene.insert("keyRadius", radius);
-        else scene.remove("keyRadius");
-        if (opacity < 100) scene.insert("keyOpacity", opacity);
-        else scene.remove("keyOpacity");
-        if (border > 0) scene.insert("keyBorder", border);
-        else scene.remove("keyBorder");
-        if (shadow > 0) scene.insert("keyShadow", shadow);
-        else scene.remove("keyShadow");
-        if (animation.isEmpty()) scene.remove("backgroundStyle");
-        else scene.insert("backgroundStyle", animation);
-        if (!validateProfile(scene).isEmpty())
-            return fail(tr("Check the corner radius (0-26), opacity (10-100 %), outline (0-3), shadow (0-4) and the animation."));
-        updated[index] = scene;
-    }
-    return save(updated, m_selected, everywhere);
+    return setAppearance({{"keyRadius", radius}, {"keyOpacity", opacity}, {"keyBorder", border},
+                          {"keyShadow", shadow}, {"backgroundStyle", animation}}, everywhere,
+                         tr("Check the corner radius (0-26), opacity (10-100 %), outline (0-3), shadow (0-4) and the animation."));
 }
 
 QVariantMap Backend::look() const {
-    if (m_selected < 0 || m_selected >= m_profiles.size()) return {};
-    const QJsonObject scene = m_profiles[m_selected].toObject();
+    const QJsonObject scene = effective(m_selected);
     return {{"escLabel", scene.value("escLabel").toString()}, {"escIcon", scene.value("escIcon").toString()},
             {"font", scene.value("font").toString()}, {"idleDim", scene.value("idleDim").toInt()}};
 }
 
-bool Backend::setLook(const QString &escLabel, const QString &escIcon, const QString &font, int idleDim) {
-    if (m_selected < 0 || m_selected >= m_profiles.size()) return false;
-    QJsonArray updated = m_profiles;
-    QJsonObject scene = updated[m_selected].toObject();
-    const QList<QPair<QString, QString>> texts{{"escLabel", escLabel.trimmed()}, {"escIcon", escIcon.trimmed()},
-                                               {"font", font.trimmed()}};
-    for (const auto &text : texts) {
-        if (text.second.isEmpty()) scene.remove(text.first);
-        else scene.insert(text.first, text.second);
-    }
-    if (idleDim > 0) scene.insert("idleDim", idleDim);
-    else scene.remove("idleDim");
-    const QString error = validateProfile(scene);
-    if (!error.isEmpty()) return fail(tr("Check the Escape text or icon, the font and the dimming time."));
-    updated[m_selected] = scene;
-    return save(updated, m_selected);
+bool Backend::setLook(const QString &escLabel, const QString &escIcon, const QString &font, int idleDim,
+                      bool everywhere) {
+    return setAppearance({{"escLabel", escLabel.trimmed()}, {"escIcon", escIcon.trimmed()},
+                          {"font", font.trimmed()}, {"idleDim", idleDim}}, everywhere,
+                         tr("Check the Escape text or icon, the font and the dimming time."));
 }
 
 bool Backend::setItemIcon(int index, const QString &icon) {
@@ -1005,8 +1102,17 @@ bool Backend::addExamples() {
 }
 
 QJsonObject Backend::rendererConfig() const {
-    const QJsonObject scene = m_selected >= 0 && m_selected < m_profiles.size()
-        ? m_profiles[m_selected].toObject() : QJsonObject();
+    const QJsonObject scene = effective(m_selected);
+    const QString theme = scene.value("theme").toString();
+    // The common strip follows the scene's own items on the right unless the scene opts out.
+    QVariantList items = buttons();
+    if (scene.value("strip") != QJsonValue(false)) {
+        for (const auto &extra : m_appearance.value("strip").toArray()) {
+            QJsonObject item = extra.toObject();
+            item.insert("section", "right");
+            items.append(item.toVariantMap());
+        }
+    }
     QJsonObject esc{{"id", "glance.esc"}};
     if (scene.contains("escIcon"))
         esc = {{"id", "tbar.esc"}, {"type", "button"}, {"key", "esc"}, {"icon", scene.value("escIcon")}, {"width", 140}};
@@ -1019,7 +1125,7 @@ QJsonObject Backend::rendererConfig() const {
     };
     QJsonArray left{esc}, center, right;
     int index = 0;
-    for (const auto &item : buttons()) {
+    for (const auto &item : items) {
         const auto button = item.toMap();
         QString binary = QCoreApplication::applicationFilePath();
         binary.replace("'", "'\\''");
@@ -1122,10 +1228,10 @@ QJsonObject Backend::rendererConfig() const {
     if (scene.contains("keyOpacity")) result.insert("keyOpacity", scene.value("keyOpacity").toInt() / 100.0);
     if (scene.contains("keyBorder")) result.insert("keyBorder", scene.value("keyBorder"));
     if (scene.contains("keyShadow")) result.insert("keyShadow", scene.value("keyShadow"));
-    if (!themeStyle().isEmpty()) {
-        result.insert("tbar", QJsonObject{{"theme", themeStyle()}});
-        result.insert("colors", themeColors(themeStyle()));
-        const QString saver = saverColor(themeStyle(), result.value("colors").toObject());
+    if (!theme.isEmpty()) {
+        result.insert("tbar", QJsonObject{{"theme", theme}});
+        result.insert("colors", themeColors(theme));
+        const QString saver = saverColor(theme, result.value("colors").toObject());
         if ((result.contains("screensaverSeconds") || result.contains("backgroundStyle")) && !saver.isEmpty())
             result.insert("screensaverColor", saver);
     }

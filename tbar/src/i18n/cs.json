@@ -122,7 +122,6 @@
   "Omarchy theme: yellow keys": "Téma Omarchy: žlutá tlačítka",
   "Omarchy theme: orange keys": "Téma Omarchy: oranžová tlačítka",
   "Omarchy theme: red keys": "Téma Omarchy: červená tlačítka",
-  "Use for all layouts": "Použít pro všechna rozložení",
   "Own colour": "Vlastní barva",
   "Set colour": "Nastavit barvu",
   "Escape": "Escape",
@@ -180,5 +179,15 @@
   "Layouts follow the Omarchy theme, but the theme hook is not installed.": "Rozložení sledují téma Omarchy, ale hook pro změnu tématu není nainstalovaný.",
   "Some buttons use wtype, which is not installed.": "Některá tlačítka používají wtype, který není nainstalovaný.",
   "notify-send is missing, so failures cannot be announced.": "Chybí notify-send, takže selhání nejde oznámit.",
-  "Some layouts are shown for particular applications.": "Některá rozložení se zobrazují pro určité aplikace."
+  "Some layouts are shown for particular applications.": "Některá rozložení se zobrazují pro určité aplikace.",
+  "The look below applies to all layouts.": "Vzhled níže platí pro všechna rozložení.",
+  "The look below is saved for this layout only.": "Vzhled níže se uloží jen pro toto rozložení.",
+  "Only this layout": "Jen toto rozložení",
+  "Use the common look here": "Použít tady společný vzhled",
+  "Common strip": "Společný pruh",
+  "Empty. Move an item here from its Edit dialog to show it in every layout.": "Prázdný. Položku sem přesuneš v jejím dialogu Upravit a bude vidět ve všech rozloženích.",
+  "Show in this layout": "Zobrazit v tomto rozložení",
+  "Move to the common strip": "Přesunout do společného pruhu",
+  "The common strip holds at most 4 items.": "Společný pruh pojme nejvýše 4 položky.",
+  "Choose one of the offered colour styles.": "Vyber některý z nabízených stylů barev."
 }

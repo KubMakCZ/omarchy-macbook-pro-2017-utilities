@@ -20,7 +20,7 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   commitu `9461ffe` při kontrole.
 - Nainstalované balíčky: `tbar 0.1.0-5`, `t1bridge 0.1.12-1`,
   `t1bridge-dkms 0.1.12-1`, `t1bridge-omarchy 0.2.2-1`.
-- Zdroj `tbar` v repozitáři je `0.1.0-17` (přepínání scén, ovládací tlačítka, automatika podle aplikace, styly barev, vlastní Esc a ikony); nainstalován
+- Zdroj `tbar` v repozitáři je `0.1.0-18` (přepínání scén, ovládací tlačítka, automatika podle aplikace, styly barev, vlastní Esc a ikony); nainstalován
   2026-11-21.
 - Uživatelské služby `t1-touchbar.service` a `omarchy-glance.service` a
   systémová služba `omarchy-mbp-usb-power.service` byly při kontrole aktivní.
@@ -128,6 +128,12 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   Přepnutí plochy dotykem hotové není.
 - [x] E7 zčásti: editor drží 20 nejnovějších záloh každého druhu a umí
   `tbar backups list` a `tbar backups restore`. Krok zpět v okně hotový není.
+- [x] E1 a E3 (`tbar 0.1.0-18`, 2026-12-13): společný vzhled a společný pruh,
+  soubor se scénami ve verzi 2 s automatickým převodem a zálohou. Na kopii
+  sedmi scén testovaného stroje byl export každé scény starou verzí a novou
+  verzí před převodem i po něm shodný. Okno má přepínač „Jen toto rozložení“
+  místo tlačítek „Použít pro všechna rozložení“; ověřeno testy a snímkem okna,
+  **klikáním v okně a na panelu nepotvrzeno**.
 - [x] E8: `tbar doctor`, pruh s upozorněním v okně a oznámení při selhání
   přepnutí scény (nejvýše jednou za minutu); prošly testy, `doctor` vyzkoušen
   na skutečné konfiguraci, pruh v okně jen testem.

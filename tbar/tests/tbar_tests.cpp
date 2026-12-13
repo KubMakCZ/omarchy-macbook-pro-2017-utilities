@@ -23,7 +23,81 @@ private slots:
     void concurrentProfileEdits();
     void controlsAndSceneSwitching();
     void textItemsBackupsAndDiagnosis();
+    void commonAppearanceUpgradeAndStrip();
 };
+
+void BackendTests::commonAppearanceUpgradeAndStrip() {
+    QTemporaryDir tmp;
+    QDir().mkpath(tmp.path() + "/tbar");
+    const QString path = tmp.path() + "/tbar/profiles.json";
+    // A version 1 file: A and B share the rounding, B has its own theme, C has neither.
+    const char *v1 = R"({"version":1,"selected":1,"profiles":[
+        {"name":"A","theme":"#cba6f7","keyRadius":14,"idleDim":30,"buttons":[{"label":"a","command":"true"}]},
+        {"name":"B","theme":"#202040","keyRadius":14,"idleDim":30,"buttons":[{"label":"b","command":"true","section":"right"}]},
+        {"name":"C","keyRadius":14,"idleDim":30,"font":"Mono","buttons":[]}]})";
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(v1);
+    file.close();
+    QHash<QString, QJsonObject> before;
+    {
+        Backend loaded(tmp.path());
+        QCOMPARE(loaded.profiles(), QStringList({"A", "B", "C"}));
+        for (const QString &name : loaded.profiles()) before.insert(name, loaded.exportProfile(name));
+        QCOMPARE(before["A"].value("colors").toObject().value("key").toString(), QString("#cba6f7"));
+        QCOMPARE(before["C"].value("font").toString(), QString("Mono"));
+        QVERIFY(!before["C"].contains("colors"));
+        QCOMPARE(before["B"].value("keyRadius").toInt(), 14);
+        // Only what every scene shares moved to the common appearance.
+        QCOMPARE(loaded.commonAppearance(), QJsonObject({{"keyRadius", 14}, {"idleDim", 30}}));
+        QVERIFY(loaded.profile("A").contains("theme") && !loaded.profile("A").contains("keyRadius"));
+        QVERIFY(loaded.select(0));  // any save upgrades the file, after a backup of the old one
+    }
+    QCOMPARE(QDir(tmp.path() + "/tbar").entryList({"profiles.json.backup-*"}).size(), 1);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(QJsonDocument::fromJson(file.readAll()).object().value("version").toInt(), 2);
+    file.close();
+    Backend model(tmp.path());
+    for (const QString &name : model.profiles()) QCOMPARE(model.exportProfile(name), before[name]);
+    // A common change reaches every scene; a scene keeps what it set itself.
+    QVERIFY(model.setKeys(20, 100, "", 0, 0, true));
+    QVERIFY(model.setThemeStyle("#ffffff", true));
+    QCOMPARE(model.exportProfile("C").value("keyRadius").toInt(), 20);
+    QCOMPARE(model.exportProfile("C").value("colors").toObject().value("key").toString(), QString("#ffffff"));
+    QCOMPARE(model.exportProfile("B").value("colors").toObject().value("key").toString(), QString("#202040"));
+    // An empty value in a scene means "none here" over the common one.
+    QVERIFY(model.selectProfile("B"));
+    QVERIFY(model.setThemeStyle("", false));
+    QVERIFY(!model.exportProfile("B").contains("colors"));
+    QCOMPARE(model.profile("B").value("theme").toString(), QString(""));
+    QVERIFY(model.clearOwnLook());
+    QCOMPARE(model.exportProfile("B").value("colors").toObject().value("key").toString(), QString("#ffffff"));
+    // The common strip follows every scene's right section unless the scene opts out.
+    QVERIFY(model.addText("clock", "Cas", "", 5));
+    QVERIFY(model.moveToStrip(model.buttons().size() - 1));
+    QCOMPARE(model.stripItems().size(), 1);
+    const auto right = [&](const QString &name) {
+        return model.exportProfile(name).value("layers").toObject().value("default").toObject().value("right").toArray();
+    };
+    QCOMPARE(right("A").size(), 1);
+    QCOMPARE(right("B").size(), 2);
+    QCOMPARE(right("B").last().toObject().value("exec").toString(), QString("date +'%H:%M'"));
+    QVERIFY(model.setStripEnabled(false));
+    QCOMPARE(right("B").size(), 1);
+    QCOMPARE(right("C").size(), 1);
+    QVERIFY(model.removeFromStrip(0));
+    QCOMPARE(right("C").size(), 0);
+    const auto appearance = [](const char *json) {
+        return Backend::validateAppearance(QJsonDocument::fromJson(json).object()).isEmpty();
+    };
+    const char *okLook = R"({"theme":"tinted","keyRadius":14,"strip":[{"label":"t","kind":"clock"}]})";
+    QVERIFY(appearance(okLook));
+    for (const char *bad : {R"({"name":"x"})", R"({"keyRadius":99})", R"({"strip":[{"label":"t","kind":"nope"}]})",
+                            R"({"strip":[{"label":"1","kind":"clock"},{"label":"2","kind":"clock"},{"label":"3","kind":"clock"},{"label":"4","kind":"clock"},{"label":"5","kind":"clock"}]})"})
+        QVERIFY2(!appearance(bad), bad);
+    QVERIFY(model.setCommonAppearance(QJsonDocument::fromJson(okLook).object()));
+    QCOMPARE(right("C").size(), 1);
+}
 
 void BackendTests::textItemsBackupsAndDiagnosis() {
     QTemporaryDir tmp;
@@ -464,6 +538,12 @@ void BackendTests::themedLayoutFollowsChangesSafely() {
     QVERIFY(model.setThemeStyle("magenta", false));
     QVERIFY(!model.setSaver(120, "Not A Style", "", "", "", false));
     QVERIFY(model.setSaver(120, "plasma", "", "", "", false));
+    QVERIFY(model.ownLook());
+    // The scene's own screensaver wins over the common one until it is given up.
+    QVERIFY(model.setSaver(60, "waves", "", "", "", true));
+    QCOMPARE(model.rendererConfig().value("screensaverStyle").toString(), QString("plasma"));
+    QCOMPARE(model.exportProfile("Omarchy").value("screensaverStyle").toString(), QString("waves"));
+    QVERIFY(model.setSaver(60, "waves", "", "", "", false));
     QVERIFY(!model.setSaver(120, "image", "", "relative.png", "", false));
     QVERIFY(!model.setSaver(120, "matrix", "", "", "/nonexistent/background.png", false));
     QVERIFY(model.setSaver(120, "text", "Ahoj", "", "", true));

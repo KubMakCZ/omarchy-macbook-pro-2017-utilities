@@ -141,6 +141,18 @@ with tempfile.TemporaryDirectory() as directory:
     run("import", "-", "--json", input="x" * (1024 * 1024 + 1), success=False)
     run("unknown", "--json", success=False)
     run("export", "Demo", "extra", "--json", success=False)
+    # The common appearance is read and replaced as one object; scenes keep only their own fields.
+    assert json.loads((config / "tbar" / "profiles.json").read_text())["version"] == 2
+    assert run("appearance", "show", "--json") == {}
+    look = {"keyRadius": 12, "strip": [{"kind": "clock", "label": "Cas"}]}
+    run("appearance", "set", "-", "--json", input=json.dumps({"keyRadius": 99}), success=False)
+    run("appearance", "set", "-", "--json", input=json.dumps(look))
+    assert run("appearance", "show", "--json") == look
+    exported = run("export", "Web", "--json")
+    assert exported["keyRadius"] == 12
+    assert exported["layers"]["default"]["right"][-1]["exec"] == "date +'%H:%M'"
+    assert "keyRadius" not in run("show", "Web", "--json")
+    run("appearance", "set", "-", "--json", input="{}")
     run("skill", "install", "--json")
     skill = root / ".agents" / "skills" / "tbar" / "SKILL.md"
     original = skill.read_bytes()

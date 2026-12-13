@@ -59,6 +59,8 @@ static QString cliHelp() {
            "       tbar next [--json]\n"
            "       tbar watch\n"
            "       tbar restore [--json]\n"
+           "       tbar appearance show [--json]\n"
+           "       tbar appearance set FILE [--json]\n"
            "       tbar doctor [--json]\n"
            "       tbar backups list [--json]\n"
            "       tbar backups restore ID [--json]\n"
@@ -282,6 +284,27 @@ int main(int argc, char **argv) {
                 }
             }
             return failed ? 1 : 0;
+        }
+        if (command == "appearance" && args == QStringList{"show"}) {
+            printJson(backend.commonAppearance());
+            return 0;
+        }
+        if (command == "appearance" && args.size() == 2 && args[0] == "set") {
+            QFile file;
+            if (args[1] == "-") {
+                if (!file.open(stdin, QIODevice::ReadOnly)) return cliError("Could not read standard input.", json);
+            } else {
+                file.setFileName(args[1]);
+                if (!file.open(QIODevice::ReadOnly)) return cliError("Could not read file: " + file.errorString(), json);
+            }
+            const QByteArray data = file.read(1024 * 1024 + 1);
+            QJsonParseError parse;
+            const auto doc = QJsonDocument::fromJson(data, &parse);
+            if (data.size() > 1024 * 1024 || parse.error != QJsonParseError::NoError || !doc.isObject())
+                return cliError("Expected a single JSON appearance object of at most 1 MiB.", json);
+            if (!backend.setCommonAppearance(doc.object())) return cliError(backend.message(), json);
+            printJson({{"ok", true}});
+            return 0;
         }
         if (command == "backups" && args == QStringList{"list"}) {
             printJson({{"backups", QJsonArray::fromVariantList(backend.backups())}});

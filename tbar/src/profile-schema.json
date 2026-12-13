@@ -3,78 +3,581 @@
   "title": "tbar profile",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "buttons"],
+  "required": [
+    "name",
+    "buttons"
+  ],
   "properties": {
-    "name": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "^\\S(?:[\\s\\S]*\\S)?$"},
-    "theme": {"anyOf": [{"enum": ["auto", "tinted", "accent", "red", "orange", "yellow", "green", "cyan", "blue", "magenta"]},
-                        {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}]},
-    "escLabel": {"type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"},
-    "escIcon": {"type": "string", "minLength": 1, "maxLength": 4, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"},
-    "font": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"},
-    "idleDim": {"type": "integer", "minimum": 0, "maximum": 3600},
-    "screensaver": {"type": "integer", "minimum": 0, "maximum": 3600},
-    "screensaverStyle": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,23}$"},
-    "screensaverText": {"type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"},
-    "screensaverImage": {"type": "string", "maxLength": 512, "pattern": "^/[^\\u0000-\\u001f\\u007f-\\u009f]*\\.[pP][nN][gG]$"},
-    "backgroundStyle": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,23}$"},
-    "keyRadius": {"type": "integer", "minimum": 0, "maximum": 26},
-    "keyOpacity": {"type": "integer", "minimum": 10, "maximum": 100},
-    "keyBorder": {"type": "integer", "minimum": 0, "maximum": 3},
-    "keyShadow": {"type": "integer", "minimum": 0, "maximum": 4},
-    "backgroundImage": {"type": "string", "maxLength": 512, "pattern": "^/[^\\u0000-\\u001f\\u007f-\\u009f]*\\.[pP][nN][gG]$"},
-    "apps": {"type": "array", "maxItems": 8, "items": {"type": "string", "pattern": "^[A-Za-z0-9._+-]{1,64}$"}},
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "theme": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "tinted",
+                "accent",
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "cyan",
+                "blue",
+                "magenta"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          ]
+        }
+      ]
+    },
+    "escLabel": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+        }
+      ]
+    },
+    "escIcon": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+        }
+      ]
+    },
+    "font": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+        }
+      ]
+    },
+    "idleDim": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "screensaver": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "screensaverStyle": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,23}$"
+        }
+      ]
+    },
+    "screensaverText": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+        }
+      ]
+    },
+    "screensaverImage": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^/[^\\u0000-\\u001f\\u007f-\\u009f]*\\.[pP][nN][gG]$"
+        }
+      ]
+    },
+    "backgroundStyle": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,23}$"
+        }
+      ]
+    },
+    "keyRadius": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 26
+    },
+    "keyOpacity": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 100
+    },
+    "keyBorder": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "keyShadow": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "backgroundImage": {
+      "anyOf": [
+        {
+          "const": ""
+        },
+        {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^/[^\\u0000-\\u001f\\u007f-\\u009f]*\\.[pP][nN][gG]$"
+        }
+      ]
+    },
+    "apps": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._+-]{1,64}$"
+      }
+    },
     "buttons": {
-      "type": "array", "maxItems": 12,
+      "type": "array",
+      "maxItems": 12,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["label"],
+        "required": [
+          "label"
+        ],
         "properties": {
-          "label": {"type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[^\\u0000\\r\\n]*\\S[^\\u0000\\r\\n]*$"},
-          "kind": {"enum": ["button", "internet", "temperature", "process", "widget", "spacer", "control", "scene", "scene-next", "text", "clock", "workspaces"]},
-          "command": {"type": "string", "maxLength": 1024, "pattern": "^[^\\u0000]*$"},
-          "section": {"enum": ["left", "center", "right"]},
-          "width": {"type": "integer", "minimum": 10, "maximum": 500},
-          "style": {"enum": ["dots", "bars"]},
-          "interval": {"type": "integer", "minimum": 1, "maximum": 3600},
-          "tap": {"type": "string", "maxLength": 1024, "pattern": "^[^\\u0000]*\\S[^\\u0000]*$"},
-          "format": {"type": "string", "pattern": "^[A-Za-z0-9%:. /_-]{1,32}$"},
-          "temperature": {"type": "boolean"},
-          "icon": {"type": "string", "minLength": 1, "maxLength": 4, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"}
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16,
+            "pattern": "^[^\\u0000\\r\\n]*\\S[^\\u0000\\r\\n]*$"
+          },
+          "kind": {
+            "enum": [
+              "button",
+              "internet",
+              "temperature",
+              "process",
+              "widget",
+              "spacer",
+              "control",
+              "scene",
+              "scene-next",
+              "text",
+              "clock",
+              "workspaces"
+            ]
+          },
+          "command": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^[^\\u0000]*$"
+          },
+          "section": {
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 500
+          },
+          "style": {
+            "enum": [
+              "dots",
+              "bars"
+            ]
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          },
+          "tap": {
+            "type": "string",
+            "maxLength": 1024,
+            "pattern": "^[^\\u0000]*\\S[^\\u0000]*$"
+          },
+          "format": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9%:. /_-]{1,32}$"
+          },
+          "temperature": {
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4,
+            "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*\\S[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+          }
         },
         "allOf": [
-          {"if": {"properties": {"kind": {"const": "button"}}},
-           "then": {"required": ["command"], "properties": {"command": {"pattern": "\\S"}}}},
-          {"if": {"required": ["kind"], "properties": {"kind": {"const": "widget"}}},
-           "then": {"required": ["command"], "properties": {"command": {"enum": ["cpu", "memory", "network", "disk", "battery"]}}}},
-          {"if": {"required": ["kind"], "properties": {"kind": {"const": "control"}}},
-           "then": {"required": ["command"], "properties": {"command": {"enum": ["volume", "brightness", "keyboard", "media", "mic"]}}}},
-          {"if": {"required": ["kind"], "properties": {"kind": {"const": "scene"}}},
-           "then": {"required": ["command"], "properties": {"command": {"maxLength": 40, "pattern": "^\\S(?:[\\s\\S]*\\S)?$"}}}},
-          {"if": {"required": ["kind"], "properties": {"kind": {"const": "scene-next"}}},
-           "then": {"properties": {"command": {"const": ""}}}},
-          {"if": {"required": ["kind"], "properties": {"kind": {"const": "process"}}},
-           "then": {"required": ["command"], "properties": {"command": {"pattern": "^[A-Za-z0-9._+-]{1,15}$"}}}},
-          {"if": {"required": ["style"]},
-           "then": {"required": ["kind"], "properties": {"kind": {"const": "widget"}}}},
-          {"if": {"required": ["interval"]},
-           "then": {"required": ["kind"], "properties": {"kind": {"enum": ["widget", "text"]}}}},
-          {"if": {"required": ["kind", "interval"], "properties": {"kind": {"const": "widget"}}},
-           "then": {"properties": {"interval": {"maximum": 60}}}},
-          {"if": {"required": ["kind"], "properties": {"kind": {"const": "text"}}},
-           "then": {"required": ["command"], "properties": {"command": {"pattern": "\\S"}}}},
-          {"if": {"required": ["kind"], "properties": {"kind": {"enum": ["clock", "workspaces"]}}},
-           "then": {"properties": {"command": {"const": ""}}}},
-          {"if": {"required": ["tap"]},
-           "then": {"required": ["kind"], "properties": {"kind": {"const": "text"}}}},
-          {"if": {"required": ["format"]},
-           "then": {"required": ["kind"], "properties": {"kind": {"const": "clock"}}}},
-          {"if": {"required": ["icon"]},
-           "then": {"properties": {"kind": {"enum": ["button", "scene", "scene-next"]}}}},
-          {"if": {"required": ["temperature"]},
-           "then": {"required": ["kind", "command"], "properties": {"kind": {"const": "widget"}, "command": {"const": "cpu"}}}}
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "button"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "command"
+              ],
+              "properties": {
+                "command": {
+                  "pattern": "\\S"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "widget"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "command"
+              ],
+              "properties": {
+                "command": {
+                  "enum": [
+                    "cpu",
+                    "memory",
+                    "network",
+                    "disk",
+                    "battery"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "control"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "command"
+              ],
+              "properties": {
+                "command": {
+                  "enum": [
+                    "volume",
+                    "brightness",
+                    "keyboard",
+                    "media",
+                    "mic"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "scene"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "command"
+              ],
+              "properties": {
+                "command": {
+                  "maxLength": 40,
+                  "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "scene-next"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "command": {
+                  "const": ""
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "process"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "command"
+              ],
+              "properties": {
+                "command": {
+                  "pattern": "^[A-Za-z0-9._+-]{1,15}$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "style"
+              ]
+            },
+            "then": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "widget"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "interval"
+              ]
+            },
+            "then": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "widget",
+                    "text"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind",
+                "interval"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "widget"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "interval": {
+                  "maximum": 60
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "text"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "command"
+              ],
+              "properties": {
+                "command": {
+                  "pattern": "\\S"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "clock",
+                    "workspaces"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "command": {
+                  "const": ""
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "tap"
+              ]
+            },
+            "then": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "text"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "clock"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "icon"
+              ]
+            },
+            "then": {
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "button",
+                    "scene",
+                    "scene-next"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "temperature"
+              ]
+            },
+            "then": {
+              "required": [
+                "kind",
+                "command"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "widget"
+                },
+                "command": {
+                  "const": "cpu"
+                }
+              }
+            }
+          }
         ]
       }
+    },
+    "strip": {
+      "type": "boolean"
     }
-  }
+  },
+  "description": "One scene. Appearance fields given here override the common appearance (tbar appearance show); an empty string, 0 or keyOpacity 100 means none in this scene."
 }

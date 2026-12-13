@@ -106,6 +106,41 @@ ApplicationWindow {
                 Layout.fillWidth: true
             }
             RowLayout {
+                Label { text: qsTr("The look below applies to all layouts."); visible: !scopeOwn.checked; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                Label { text: qsTr("The look below is saved for this layout only."); visible: scopeOwn.checked; Layout.fillWidth: true; wrapMode: Text.Wrap }
+                CheckBox { id: scopeOwn; objectName: "scopeOwn"; text: qsTr("Only this layout") }
+                Button {
+                    visible: backend.ownLook
+                    text: qsTr("Use the common look here")
+                    onClicked: backend.clearOwnLook()
+                }
+            }
+            RowLayout {
+                Label { text: qsTr("Common strip") }
+                Repeater {
+                    model: backend.stripItems
+                    Button {
+                        required property int index
+                        required property var modelData
+                        text: modelData.label + "  ×"
+                        onClicked: backend.removeFromStrip(index)
+                    }
+                }
+                Label {
+                    visible: backend.stripItems.length === 0
+                    text: qsTr("Empty. Move an item here from its Edit dialog to show it in every layout.")
+                    wrapMode: Text.Wrap
+                    Layout.fillWidth: true
+                    color: "#a0a0a0"
+                }
+                Item { Layout.fillWidth: true }
+                CheckBox {
+                    text: qsTr("Show in this layout")
+                    checked: backend.stripEnabled
+                    onClicked: backend.setStripEnabled(checked)
+                }
+            }
+            RowLayout {
                 Label { text: qsTr("Colors") }
                 ComboBox {
                     id: themeStyle
@@ -123,7 +158,7 @@ ApplicationWindow {
                     readonly property string chosen: own ? customColor.text : styles[currentIndex]
                     currentIndex: backend.themeStyle.charAt(0) === "#" ? styles.length - 1
                                                                        : Math.max(0, styles.indexOf(backend.themeStyle))
-                    onActivated: function(index) { if (!own) backend.setThemeStyle(styles[index], false) }
+                    onActivated: function(index) { if (!own) backend.setThemeStyle(styles[index], !scopeOwn.checked) }
                 }
                 TextField {
                     id: customColor
@@ -133,16 +168,12 @@ ApplicationWindow {
                     maximumLength: 7
                     placeholderText: "#cba6f7"
                     text: backend.themeStyle.charAt(0) === "#" ? backend.themeStyle : ""
-                    onAccepted: backend.setThemeStyle(text, false)
+                    onAccepted: backend.setThemeStyle(text, !scopeOwn.checked)
                 }
                 Button {
                     visible: themeStyle.own
                     text: qsTr("Set colour")
-                    onClicked: backend.setThemeStyle(customColor.text, false)
-                }
-                Button {
-                    text: qsTr("Use for all layouts")
-                    onClicked: backend.setThemeStyle(themeStyle.chosen, true)
+                    onClicked: backend.setThemeStyle(customColor.text, !scopeOwn.checked)
                 }
             }
             Flow {
@@ -163,7 +194,7 @@ ApplicationWindow {
                         border.color: backend.themeStyle === modelData ? "#ffffff" : "#555555"
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: backend.setThemeStyle(parent.modelData, false)
+                            onClicked: backend.setThemeStyle(parent.modelData, !scopeOwn.checked)
                         }
                     }
                 }
@@ -199,7 +230,7 @@ ApplicationWindow {
                 Button {
                     text: qsTr("Save look")
                     objectName: "saveLook"
-                    onClicked: backend.setLook(escLabel.text, escIcon.text, lookFont.text, lookDim.value)
+                    onClicked: backend.setLook(escLabel.text, escIcon.text, lookFont.text, lookDim.value, !scopeOwn.checked)
                 }
                 Connections {
                     target: backend
@@ -267,13 +298,7 @@ ApplicationWindow {
                     objectName: "saveKeys"
                     onClicked: backend.setKeys(keyRadius.value, keyOpacity.value,
                                                keyAnimation.styles[keyAnimation.currentIndex],
-                                               keyBorder.value, keyShadow.value, false)
-                }
-                Button {
-                    text: qsTr("Use for all layouts")
-                    onClicked: backend.setKeys(keyRadius.value, keyOpacity.value,
-                                               keyAnimation.styles[keyAnimation.currentIndex],
-                                               keyBorder.value, keyShadow.value, true)
+                                               keyBorder.value, keyShadow.value, !scopeOwn.checked)
                 }
                 Connections {
                     target: backend
@@ -299,12 +324,7 @@ ApplicationWindow {
                     text: qsTr("Save")
                     objectName: "saveSaver"
                     onClicked: backend.setSaver(saverSeconds.value, saverStyle.styles[saverStyle.currentIndex],
-                                                saverText.text, saverImage.text, backgroundImage.text, false)
-                }
-                Button {
-                    text: qsTr("Use for all layouts")
-                    onClicked: backend.setSaver(saverSeconds.value, saverStyle.styles[saverStyle.currentIndex],
-                                                saverText.text, saverImage.text, backgroundImage.text, true)
+                                                saverText.text, saverImage.text, backgroundImage.text, !scopeOwn.checked)
                 }
                 Connections {
                     target: backend
@@ -631,6 +651,11 @@ ApplicationWindow {
                     SpinBox { id: itemInterval; from: 1; to: 60; editable: true }
                 }
                 CheckBox { id: itemTemperature; visible: itemSettings.cpu; text: qsTr("Show CPU temperature") }
+                Button {
+                    text: qsTr("Move to the common strip")
+                    enabled: backend.stripItems.length < 4
+                    onClicked: { backend.moveToStrip(itemSettings.itemIndex); itemSettings.reject() }
+                }
                 RowLayout {
                     visible: itemSettings.iconic
                     Label { text: qsTr("Icon instead of text") }

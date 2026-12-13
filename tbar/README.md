@@ -154,8 +154,8 @@ a `space-evenly` renderer nepodporuje.
 
 ### Barvy podle tématu
 
-Nabídka „Barvy“ platí pro celou vybranou scénu včetně Esc; „Použít pro
-všechna rozložení“ nastaví stejný styl všem scénám. Styly berou barvy
+Nabídka „Barvy“ nastavuje barvy celé lišty včetně Esc, pro všechny scény
+nebo jen pro vybranou (viz [společný vzhled](#společný-vzhled-a-pruh)). Styly berou barvy
 z aktuálního tématu Omarchy, i vlastního:
 
 | Styl (`theme`) | Lišta | Tlačítka | Text |
@@ -204,6 +204,31 @@ nebo sdílet obrazovku, zkontroluj, zda neobsahuje osobní údaje.
 | `Ctrl + Enter` | Potvrzení použití scény |
 | `Esc` | Zavření dialogu |
 
+## Společný vzhled a pruh
+
+Vzhled lišty (barvy, Esc, písmo, ztlumení, spořič, pozadí, zaoblení, obrys,
+stín, animace) se od verze `0.1.0-18` ukládá jednou pro všechny scény. Řádky
+vzhledu v okně mění tento společný vzhled; se zaškrtnutým „Jen toto
+rozložení“ se změna uloží jen vybrané scéně, která se tím od ostatních odliší.
+„Použít tady společný vzhled“ odchylky scény zase zruší.
+
+„Společný pruh“ je až čtveřice položek, které se zobrazí na pravém konci každé
+scény, podobně jako ovládací pruh Touch Baru v macOS. Položku do něj přesuneš
+z jejího dialogu „Upravit“, odebereš klepnutím na ni v řádku pruhu a v jedné
+scéně ho skryješ volbou „Zobrazit v tomto rozložení“. Pruh se nepočítá do
+limitu dvanácti položek; při přeplnění se pravá část může překrýt se střední.
+
+```bash
+tbar appearance show --json       # společný vzhled včetně pruhu
+tbar appearance set vzhled.json --json   # nahradí ho, po záloze
+```
+
+Soubor se scénami má od této verze `"version": 2`. Starší soubor editor
+převede při prvním uložení: co mají všechny scény stejné, přesune do
+společného vzhledu, odlišnosti nechá u scén a původní soubor zazálohuje.
+Výsledek na panelu se převodem nemění. **Starší verze editoru nový soubor
+odmítne**; návrat k ní je možný jen obnovením zálohy.
+
 ## Formát scény (JSON)
 
 Scény jsou v `~/.config/tbar/profiles.json` (respektuje se `XDG_CONFIG_HOME`).
@@ -225,7 +250,10 @@ Příklad položek scény (vynechaná `section` znamená `left`):
 }
 ```
 
-Úplný soubor obsahuje `version`, `selected` a pole `profiles`. Scéna má
+Úplný soubor obsahuje `version`, `selected`, společný `appearance` a pole `profiles`.
+Pole vzhledu uvedená ve scéně přepisují společný vzhled; prázdný text, `0`
+nebo `"keyOpacity": 100` znamená „v této scéně nic“ a `"strip": false` skryje
+společný pruh. Scéna má
 nejvýše 12 položek; výchozí `Esc` a vrstvu Fn doplňuje editor. Přesnou
 definici vypíše `tbar schema --json`.
 

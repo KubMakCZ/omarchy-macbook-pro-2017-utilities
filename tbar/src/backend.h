@@ -25,6 +25,9 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap look READ look NOTIFY changed)
     Q_PROPERTY(QVariantMap saver READ saver NOTIFY changed)
     Q_PROPERTY(QVariantMap keys READ keys NOTIFY changed)
+    Q_PROPERTY(bool ownLook READ ownLook NOTIFY changed)
+    Q_PROPERTY(QVariantList stripItems READ stripItems NOTIFY changed)
+    Q_PROPERTY(bool stripEnabled READ stripEnabled NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
     Q_PROPERTY(bool problemFixable READ problemFixable NOTIFY problemChanged)
     Q_PROPERTY(QString applied READ appliedProfile NOTIFY appliedChanged)
@@ -46,6 +49,16 @@ public:
     QVariantMap look() const;
     QVariantMap saver() const;
     QVariantMap keys() const;
+    bool ownLook() const;
+    QVariantList stripItems() const;
+    bool stripEnabled() const;
+    QJsonObject commonAppearance() const { return m_appearance; }
+    bool setCommonAppearance(const QJsonObject &appearance);
+    static QString validateAppearance(const QJsonObject &appearance);
+    Q_INVOKABLE bool clearOwnLook();
+    Q_INVOKABLE bool setStripEnabled(bool enabled);
+    Q_INVOKABLE bool moveToStrip(int index);
+    Q_INVOKABLE bool removeFromStrip(int index);
     QVariantList diagnose() const;
     QString problem() const;
     bool problemFixable() const;
@@ -70,7 +83,8 @@ public:
     Q_INVOKABLE bool addControl(const QString &kind);
     Q_INVOKABLE bool addSceneButton(const QString &label, const QString &target);
     Q_INVOKABLE bool setApps(const QString &list);
-    Q_INVOKABLE bool setLook(const QString &escLabel, const QString &escIcon, const QString &font, int idleDim);
+    Q_INVOKABLE bool setLook(const QString &escLabel, const QString &escIcon, const QString &font, int idleDim,
+                             bool everywhere = false);
     Q_INVOKABLE bool setItemIcon(int index, const QString &icon);
     Q_INVOKABLE bool setKeys(int radius, int opacity, const QString &animation, int border, int shadow,
                              bool everywhere);
@@ -100,7 +114,9 @@ signals:
     void problemChanged();
 
 private:
-    bool save(const QJsonArray &profiles, int selected, bool backup = false);
+    bool save(const QJsonArray &profiles, int selected, bool backup = false, const QJsonObject *appearance = nullptr);
+    bool setAppearance(const QJsonObject &values, bool common, const QString &error);
+    QJsonObject effective(int index) const;
     bool profilesUnchanged();
     bool appendItem(const QJsonObject &item);
     bool write(bool quick, bool manual);
@@ -110,6 +126,8 @@ private:
     void updatePreview();
     QString m_home;
     QJsonArray m_profiles;
+    QJsonObject m_appearance;  // shared by all scenes, including the strip
+    bool m_upgrade = false;    // loaded from a version 1 file
     int m_selected = 0;
     QString m_message;
     QTemporaryDir m_previewDir;
