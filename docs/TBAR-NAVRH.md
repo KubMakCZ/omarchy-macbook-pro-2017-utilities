@@ -6,6 +6,9 @@ co už funguje, je v [tbar/README.md](../tbar/README.md), seznam úkolů a jejic
 stav v [ROADMAP.md](../ROADMAP.md). Až se návrh začne realizovat, patří jeho
 stav do ROADMAP a tento soubor se jen doplní datovanou poznámkou.
 
+**Poznámka 2026-12-13:** první krok (E6, část E7 a E8) je v `tbar 0.1.0-17`;
+co z něj chybí a co je ověřeno, uvádí ROADMAP.
+
 U každého návrhu je uvedeno, kde se musí pracovat:
 
 - **editor**: stačí změna `tbar`, funguje s původním rendererem omarchy-glance;

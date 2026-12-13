@@ -56,6 +56,15 @@ mohou zobrazovat i při zamčené obrazovce. Spouštění příkazů se pokouš�
 zamčení ověřit dvěma dotazy a při chybě příkaz odmítá, ale mezi kontrolou
 a spuštěním existuje časové okno: **nejde o bezpečnostní záruku**.
 
+### Hodiny, plochy a výstup příkazu
+
+„Přidat text“ vloží hodiny, přehled ploch Hyprlandu (aktivní je v hranatých
+závorkách, vyžaduje `jq`) nebo první řádek výstupu vlastního příkazu,
+obnovovaný po zadaném počtu sekund. Tyto položky spouští renderer sám
+a opakovaně, **i při zamčené obrazovce**, a jejich text je na panelu vidět:
+nedávej do nich nic citlivého ani příkazy, které něco mění. Přepnutí plochy
+dotykem zatím není.
+
 ### Ukázkové scény a grafy
 
 „Přidat ukázky“ vytvoří chybějící scény `Work`, `Monitor` a `IT Demo`, aniž
@@ -228,6 +237,9 @@ definici vypíše `tbar schema --json`.
 | `temperature` | teplota ze senzoru `coretemp` | nepoužívá se |
 | `process` | stav aplikace | přesný název procesu (1–15 znaků: písmena, číslice, `.`, `_`, `+`, `-`) |
 | `spacer` | prázdné místo | prázdný |
+| `text` | první řádek výstupu příkazu | shellový příkaz |
+| `clock` | čas | nepoužívá se |
+| `workspaces` | plochy Hyprlandu, aktivní v závorkách | nepoužívá se |
 | `control` | skupina ovládacích tlačítek | `volume`, `brightness`, `keyboard`, `media` nebo `mic` |
 | `scene` | přepnutí na scénu | název cílové scény |
 | `scene-next` | přepnutí na další scénu | nepoužívá se |
@@ -242,6 +254,9 @@ Další pole položky:
 - `width`: 10–500 px; u grafu jde o šířku samotného grafu, ne celé položky.
 - `style`: `dots` nebo `bars`, jen pro grafy.
 - `interval`: 1–60 sekund, jen pro grafy.
+- `interval`: u položky `text` 1–3600 sekund (výchozí 5).
+- `tap`: příkaz po dotyku, jen pro `text`; prochází kontrolou zámku jako tlačítka.
+- `format`: vzor času pro `clock` podle strftime, výchozí `%H:%M`.
 - `temperature`: `true` nebo `false`, jen pro graf `cpu`.
 - `icon`: jeden znak (nejvýše 4 kódové jednotky) místo textu, jen pro
   `button`, `scene` a `scene-next`.
@@ -257,6 +272,13 @@ Obnovuje se přibližně po pěti sekundách pomocí `omarchy-glance preview`: �
 jsou skutečné, ale historie grafů je krátká, protože se každý snímek vzorkuje
 znovu. Stavové příkazy se při náhledu spouštějí; tlačítka náhledu nejsou aktivní.
 V menším okně lze obsahem editoru posouvat; při úzkém okně i vodorovně.
+
+Editor uchovává nejvýše 20 nejnovějších záloh scén a 20 záloh konfigurace
+rendereru; starší při vytvoření nové maže. Zálohy původního stavu před prvním
+použitím se to netýká. Když je rozložení na panelu změněné mimo editor nebo
+chybí hook pro téma, okno to nahoře oznámí a `tbar doctor` vypíše podrobnosti.
+Selhání přepnutí scény tlačítkem, podle aplikace nebo po změně tématu ohlásí
+oznámení, nejvýše jednou za minutu.
 
 Při prvním použití editor zaznamená původní konfiguraci rendereru v
 `~/.config/tbar/original-renderer.json` a před každým přepsáním existujícího
@@ -288,6 +310,9 @@ tbar apply "Demo" --json          # použije na Touch Baru, nezmění výběr
 tbar next --json                  # přepne Touch Bar na další scénu
 tbar watch                        # sleduje aktivní okno (běží jako služba)
 tbar restore --json               # bezpečné obnovení původního nastavení
+tbar doctor --json                # kontroly se stavem a návrhem nápravy, nic nemění
+tbar backups list --json          # uchované zálohy scén a rendereru
+tbar backups restore ID --json    # vrátí zálohu scén, současné nejdřív zazálohuje
 tbar skill install --json         # volitelný návod pro agenty, nepřepisuje existující
 tbar help
 ```

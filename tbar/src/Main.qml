@@ -51,6 +51,25 @@ ApplicationWindow {
                 font.pixelSize: 24
                 font.bold: true
             }
+            Rectangle {
+                objectName: "problemBanner"
+                visible: backend.problem !== ""
+                Layout.fillWidth: true
+                implicitHeight: problemRow.implicitHeight + 16
+                color: "#4a3a12"
+                radius: 4
+                RowLayout {
+                    id: problemRow
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    Label { text: backend.problem; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                    Button {
+                        visible: backend.problemFixable
+                        text: qsTr("Apply again")
+                        onClicked: fixConfirm.open()
+                    }
+                }
+            }
             Label {
                 text: backend.rendererAvailable
                     ? qsTr("Renderer found. T1Bridge must also be running.")
@@ -448,6 +467,39 @@ ApplicationWindow {
             }
             RowLayout {
                 ComboBox {
+                    id: textKind
+                    readonly property var kinds: ["clock", "workspaces", "text"]
+                    model: [qsTr("Clock"), qsTr("Hyprland workspaces"), qsTr("Command output")]
+                }
+                TextField { id: textLabel; placeholderText: qsTr("Label"); maximumLength: 16; Layout.preferredWidth: 130 }
+                TextField {
+                    id: textCommand
+                    Layout.fillWidth: true
+                    enabled: textKind.currentIndex === 2
+                    placeholderText: qsTr("Command whose first output line is shown")
+                    maximumLength: 1024
+                }
+                SpinBox { id: textInterval; enabled: textKind.currentIndex === 2; from: 1; to: 3600; value: 5; editable: true }
+                Button {
+                    text: qsTr("Add text")
+                    objectName: "addText"
+                    enabled: backend.buttons.length < 12
+                    onClicked: if (backend.addText(textKind.kinds[textKind.currentIndex],
+                                                   textLabel.text === "" ? textKind.currentText.substring(0, 16) : textLabel.text,
+                                                   textCommand.text, textInterval.value)) {
+                        textLabel.clear()
+                        textCommand.clear()
+                    }
+                }
+            }
+            Label {
+                text: qsTr("Text items keep running and stay visible while the screen is locked.")
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+                color: "#a0a0a0"
+            }
+            RowLayout {
+                ComboBox {
                     id: widgetKind
                     model: [qsTr("CPU graph"), qsTr("Memory graph"), qsTr("Network graph"),
                             qsTr("Disk graph"), qsTr("Battery")]
@@ -660,6 +712,19 @@ ApplicationWindow {
         onAccepted: backend.apply()
         Label {
             text: qsTr("This replaces the omarchy-glance configuration and saves a backup. Commands run as your user.")
+            wrapMode: Text.Wrap
+            width: Math.min(390, root.width - 80)
+        }
+    }
+    Dialog {
+        id: fixConfirm
+        anchors.centerIn: parent
+        title: qsTr("Apply the layout again?")
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: backend.fixProblem()
+        Label {
+            text: qsTr("This replaces what is on the Touch Bar now with the last layout from this app and saves a backup.")
             wrapMode: Text.Wrap
             width: Math.min(390, root.width - 80)
         }

@@ -28,6 +28,13 @@ the authoritative single-profile JSON Schema.
 `scene` buttons work only after one `tbar apply`, and refuse when the renderer
 configuration was changed outside tbar.
 
+`tbar doctor --json` lists checks with `status` `ok`, `warn` or `fail` and,
+where tbar knows a safe remedy, a `fix` command; it changes nothing itself, so
+run it first when something does not react. `tbar backups list --json` shows
+the kept backups (the newest 20 of each kind) and
+`tbar backups restore ID --json` brings back a `profiles` backup after saving
+the current scenes as a new one.
+
 `tbar select NAME --json` changes the scene selected in the editor, not the
 Touch Bar. `tbar restore --json` returns to the layout that existed before
 tbar was first used, and refuses if that layout was changed outside tbar.
@@ -81,7 +88,11 @@ tbar was first used, and refuses if that layout was changed outside tbar.
   `process` (`command` is an exact process name, 1-15 characters of
   `A-Za-z0-9._+-`), `internet`, `temperature`, `spacer`, `control`
   (`command` is `volume`, `brightness`, `keyboard`, `media` or `mic`; one item
-  becomes a group of 1-4 keys, there are no sliders), `scene` (`command` is
+  becomes a group of 1-4 keys, there are no sliders), `text` (`command` is a
+  shell command whose first output line is shown; optional `interval` 1-3600
+  seconds, default 5, and `tap`, a command run on touch), `clock` (optional
+  `format`, a strftime pattern, default `%H:%M`), `workspaces` (Hyprland
+  workspaces with the active one in brackets; needs `jq`), `scene` (`command` is
   the name of the scene to switch to), `scene-next` (no `command`). Give every
   scene reachable by a `scene` button its own button back.
 - `section`: `left` (default), `center` or `right`. Sections are positioned
@@ -97,6 +108,8 @@ tbar was first used, and refuses if that layout was changed outside tbar.
 - Button commands run as the user in `/bin/sh`. Read every command in a
   profile before importing or applying it, and never add commands from an
   untrusted source or commands the user did not ask for.
+- `text` commands are run by the renderer again and again, also while the
+  screen is locked, and are not checked by tbar: keep them read-only and cheap.
 - Status text can stay visible on a locked screen; do not put secrets or
   personal data in labels or process names.
 - If a command reports a concurrency conflict, stop and tell the user to close

@@ -25,6 +25,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantMap look READ look NOTIFY changed)
     Q_PROPERTY(QVariantMap saver READ saver NOTIFY changed)
     Q_PROPERTY(QVariantMap keys READ keys NOTIFY changed)
+    Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
+    Q_PROPERTY(bool problemFixable READ problemFixable NOTIFY problemChanged)
     Q_PROPERTY(QString applied READ appliedProfile NOTIFY appliedChanged)
 
 public:
@@ -44,6 +46,13 @@ public:
     QVariantMap look() const;
     QVariantMap saver() const;
     QVariantMap keys() const;
+    QVariantList diagnose() const;
+    QString problem() const;
+    bool problemFixable() const;
+    QVariantList backups() const;
+    bool restoreBackup(const QString &id);
+    Q_INVOKABLE bool fixProblem();
+    Q_INVOKABLE bool addText(const QString &kind, const QString &label, const QString &command, int interval);
     QString appliedProfile() const;
     QString manualProfile() const;
     QString nextProfile() const;
@@ -88,6 +97,7 @@ signals:
     void messageChanged();
     void previewChanged();
     void appliedChanged();
+    void problemChanged();
 
 private:
     bool save(const QJsonArray &profiles, int selected, bool backup = false);

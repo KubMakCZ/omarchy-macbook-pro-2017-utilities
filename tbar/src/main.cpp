@@ -2,6 +2,8 @@
 #include "desktop.h"
 
 #include <QColor>
+#include <QDateTime>
+#include <QJsonArray>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -33,6 +35,17 @@ static void printJson(const QJsonObject &object) {
     QTextStream(stdout) << QJsonDocument(object).toJson(QJsonDocument::Compact) << '\n';
 }
 
+// Say why something done unattended (a theme hook, a Touch Bar key, the app
+// watcher) did not happen; at most once a minute so a broken state cannot spam.
+static void notifyFailure(const QString &message) {
+    const QString stamp = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/tbar/notified";
+    const QFileInfo info(stamp);
+    if (info.exists() && info.lastModified().secsTo(QDateTime::currentDateTime()) < 60) return;
+    QFile file(stamp);
+    if (file.open(QIODevice::WriteOnly)) file.close();
+    QProcess::startDetached("notify-send", {"-a", "tbar", "Touch Bar", message});
+}
+
 static QString cliHelp() {
     return "Usage: tbar [open|help]\n"
            "       tbar list [--json]\n"
@@ -46,6 +59,9 @@ static QString cliHelp() {
            "       tbar next [--json]\n"
            "       tbar watch\n"
            "       tbar restore [--json]\n"
+           "       tbar doctor [--json]\n"
+           "       tbar backups list [--json]\n"
+           "       tbar backups restore ID [--json]\n"
            "       tbar check [--json]\n"
            "       tbar skill install [--json]\n"
            "FILE is a single profile JSON object; use - for standard input.\n";
@@ -69,7 +85,7 @@ int main(int argc, char **argv) {
         if (backend.syncTheme()) return 0;
         QTextStream(stderr) << backend.message() << '\n';
         // The theme hook runs unattended, so say why the colours stayed as they were.
-        QProcess::startDetached("notify-send", {"-a", "tbar", "Touch Bar", backend.message()});
+        notifyFailure(backend.message());
         return 1;
     }
     if (arguments.size() == 5 && arguments[1] == "status") {
@@ -145,6 +161,7 @@ int main(int argc, char **argv) {
         }
         if (backend.switchProfile(name, true)) return 0;
         QTextStream(stderr) << backend.message() << '\n';
+        notifyFailure(backend.message());
         return 1;
     }
     // Follows the focused Hyprland window and switches to the layout bound to its class.
@@ -168,8 +185,10 @@ int main(int argc, char **argv) {
                 last = windowClass;
                 Backend current;
                 const QString target = current.targetForApp(windowClass);
-                if (!target.isEmpty() && !current.switchProfile(target, false))
+                if (!target.isEmpty() && !current.switchProfile(target, false)) {
                     QTextStream(stderr) << current.message() << '\n';
+                    notifyFailure(current.message());
+                }
             }
         });
         QObject::connect(&socket, &QLocalSocket::disconnected, &app, [] { QCoreApplication::exit(1); });
@@ -228,6 +247,49 @@ int main(int argc, char **argv) {
             if (command == "import" && !backend.importProfile(value, replace))
                 return cliError(backend.message(), json);
             printJson({{"ok", true}, {"name", value.value("name")}});
+            return 0;
+        }
+        if (command == "doctor" && args.isEmpty()) {
+            QJsonArray checks = QJsonArray::fromVariantList(backend.diagnose());
+            // Services are asked here, not in the backend, so the file checks stay testable.
+            const auto service = [&](const QString &unit, const QString &status, const QString &fix) {
+                QProcess query;
+                query.start("systemctl", {"--user", "is-active", unit});
+                const bool active = query.waitForFinished(2000) && query.exitStatus() == QProcess::NormalExit
+                    && query.exitCode() == 0;
+                QJsonObject check{{"id", unit}, {"status", active ? "ok" : status},
+                                  {"message", unit + (active ? " is running." : " is not running.")}};
+                if (!active && !fix.isEmpty()) check.insert("fix", fix);
+                checks.append(check);
+            };
+            service("t1-touchbar.service", "fail", {});
+            service("omarchy-glance.service", "fail", {});
+            for (const auto &check : backend.diagnose())
+                if (check.toMap().value("id") == "apps")
+                    service("tbar-watch.service", "warn", "systemctl --user enable --now tbar-watch.service");
+            bool failed = false, clean = true;
+            for (const auto &check : checks) {
+                failed = failed || check.toObject().value("status") == "fail";
+                clean = clean && check.toObject().value("status") == "ok";
+            }
+            if (json) {
+                printJson({{"ok", clean}, {"checks", checks}});
+            } else {
+                for (const auto &check : checks) {
+                    const QJsonObject item = check.toObject();
+                    QTextStream(stdout) << '[' << item.value("status").toString() << "] " << item.value("message").toString() << '\n';
+                    if (item.contains("fix")) QTextStream(stdout) << "       " << item.value("fix").toString() << '\n';
+                }
+            }
+            return failed ? 1 : 0;
+        }
+        if (command == "backups" && args == QStringList{"list"}) {
+            printJson({{"backups", QJsonArray::fromVariantList(backend.backups())}});
+            return 0;
+        }
+        if (command == "backups" && args.size() == 2 && args[0] == "restore") {
+            if (!backend.restoreBackup(args[1])) return cliError(backend.message(), json);
+            printJson({{"ok", true}, {"id", args[1]}});
             return 0;
         }
         if (command == "check" && args.isEmpty()) {

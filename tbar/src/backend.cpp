@@ -21,7 +21,21 @@ namespace {
 const QStringList widgets{"cpu", "memory", "network", "disk", "battery"};
 const QStringList sections{"left", "center", "right"};
 const QStringList controls{"volume", "brightness", "keyboard", "media", "mic"};
-const QStringList kinds{"button", "internet", "temperature", "process", "widget", "spacer",
+const int keptBackups = 20;
+const QRegularExpression clockFormat("^[A-Za-z0-9%:. /_-]{1,32}$");
+// Active workspace in brackets, e.g. "1 [2] 3".
+const QString workspacesCommand = QStringLiteral(
+    "hyprctl workspaces -j | jq -r --argjson a \"$(hyprctl activeworkspace -j | jq .id)\" "
+    "'[.[] | select(.id > 0)] | sort_by(.id) | map(if .id == $a then \"[\" + (.id | tostring) + \"]\" "
+    "else (.id | tostring) end) | join(\" \")'");
+
+// Keep only the newest backups; the snapshot of the original layout is a different file.
+void pruneBackups(const QString &dir, const QString &pattern) {
+    const auto files = QDir(dir).entryInfoList({pattern}, QDir::Files | QDir::NoSymLinks, QDir::Time);
+    for (int index = keptBackups; index < files.size(); ++index) QFile::remove(files[index].absoluteFilePath());
+}
+
+const QStringList kinds{"text", "clock", "workspaces", "button", "internet", "temperature", "process", "widget", "spacer",
                         "control", "scene", "scene-next"};
 const QRegularExpression appClass("^[A-Za-z0-9._+-]{1,64}$");
 
@@ -142,6 +156,8 @@ Backend::Backend(const QString &configHome, QObject *parent)
     m_previewTimeout.setInterval(15000);
     connect(&m_previewTimer, &QTimer::timeout, this, &Backend::updatePreview);
     connect(&m_previewTimeout, &QTimer::timeout, &m_previewProcess, &QProcess::kill);
+    connect(this, &Backend::changed, this, &Backend::problemChanged);
+    connect(this, &Backend::appliedChanged, this, &Backend::problemChanged);
     connect(this, &Backend::changed, this, [this] {
         ++m_previewRevision;
         if (m_previewStarted) updatePreview();
@@ -221,7 +237,7 @@ Backend::Backend(const QString &configHome, QObject *parent)
                     || obj.value("width").toInt() < 10 || obj.value("width").toInt() > 500))
                 || (obj.contains("style") && !QStringList{"dots", "bars"}.contains(obj.value("style").toString()))
                 || (obj.contains("interval") && (!obj.value("interval").isDouble()
-                    || obj.value("interval").toInt() < 1 || obj.value("interval").toInt() > 60))
+                    || obj.value("interval").toInt() < 1 || obj.value("interval").toInt() > 3600))
                 || (obj.contains("temperature") && !obj.value("temperature").isBool())
                 || (kind == "process" && !QRegularExpression("^[A-Za-z0-9._+-]{1,15}$").match(argument).hasMatch())) {
                 m_message = tr("Profiles are invalid. The file was not changed.");
@@ -347,6 +363,7 @@ bool Backend::save(const QJsonArray &profiles, int selected, bool backup) {
     if (backup && m_profilesOnDisk) {
         const QString copy = path + ".backup-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
         if (!QFile::copy(path, copy)) return fail(tr("Could not back up profiles."));
+        pruneBackups(m_home + "/tbar", "profiles.json.backup-*");
     }
     QString error;
     const QJsonObject data{{"version", 1}, {"selected", selected}, {"profiles", profiles}};
@@ -424,7 +441,7 @@ QString Backend::validateProfile(const QJsonObject &profile) {
     }
     if (!profile.value("buttons").isArray() || profile.value("buttons").toArray().size() > 12)
         return "buttons must be an array of at most 12 items";
-    const QStringList itemKeys{"label", "kind", "command", "section", "width", "style", "interval",
+    const QStringList itemKeys{"label", "kind", "command", "section", "width", "style", "interval", "tap", "format",
                                "temperature", "icon"};
     int index = 0;
     for (const auto &value : profile.value("buttons").toArray()) {
@@ -444,6 +461,16 @@ QString Backend::validateProfile(const QJsonObject &profile) {
             return prefix + "unknown kind";
         if (item.contains("command") && !item.value("command").isString()) return prefix + "command must be a string";
         const QString command = item.value("command").toString();
+        if (kind == "text" && command.trimmed().isEmpty()) return prefix + "text needs a command whose output is shown";
+        if ((kind == "clock" || kind == "workspaces") && !command.isEmpty())
+            return prefix + kind + " takes no command";
+        if (item.contains("tap") && (kind != "text" || !item.value("tap").isString()
+            || item.value("tap").toString().trimmed().isEmpty() || item.value("tap").toString().size() > 1024
+            || item.value("tap").toString().contains('\0')))
+            return prefix + "tap must be a command of at most 1024 characters on a text item";
+        if (item.contains("format") && (kind != "clock" || !item.value("format").isString()
+            || !clockFormat.match(item.value("format").toString()).hasMatch()))
+            return prefix + "format must be a strftime pattern of 1-32 characters from A-Za-z0-9%:./_- and spaces on a clock";
         if (command.contains('\0') || command.size() > 1024 || (kind == "button" && command.trimmed().isEmpty()))
             return prefix + "button command must be non-empty and at most 1024 characters";
         if (kind == "widget" && !widgets.contains(command)) return prefix + "unknown widget";
@@ -466,9 +493,10 @@ QString Backend::validateProfile(const QJsonObject &profile) {
         if (item.contains("style") && (kind != "widget"
             || !QStringList{"dots", "bars"}.contains(item.value("style").toString())))
             return prefix + "style must be dots or bars on a widget";
-        if (item.contains("interval") && (kind != "widget" || !item.value("interval").isDouble()
-            || item.value("interval").toInt() < 1 || item.value("interval").toInt() > 60))
-            return prefix + "interval must be an integer from 1 to 60 on a widget";
+        if (item.contains("interval") && ((kind != "widget" && kind != "text") || !item.value("interval").isDouble()
+            || item.value("interval").toDouble() != item.value("interval").toInt()
+            || item.value("interval").toInt() < 1 || item.value("interval").toInt() > (kind == "text" ? 3600 : 60)))
+            return prefix + "interval must be an integer from 1 to 60 on a widget or 1 to 3600 on a text item";
         if (item.contains("temperature") && (kind != "widget" || command != "cpu"
             || !item.value("temperature").isBool()))
             return prefix + "temperature must be boolean on a CPU widget";
@@ -647,6 +675,112 @@ bool Backend::appendItem(const QJsonObject &item) {
     updated[m_selected] = profile;
     return save(updated, m_selected);
 }
+
+bool Backend::addText(const QString &kind, const QString &label, const QString &command, int interval) {
+    const QString title = label.trimmed();
+    QJsonObject item{{"kind", kind}, {"label", title}};
+    if (kind == "text") {
+        item.insert("command", command.trimmed());
+        item.insert("interval", interval);
+    }
+    if (!QStringList{"text", "clock", "workspaces"}.contains(kind)
+        || !validateProfile({{"name", "x"}, {"buttons", QJsonArray{item}}}).isEmpty())
+        return fail(tr("Enter a label and, for command output, a command and an interval of 1-3600 seconds."));
+    return appendItem(item);
+}
+
+QVariantList Backend::backups() const {
+    QVariantList result;
+    const QList<QPair<QString, QString>> places{{"profiles", m_home + "/tbar"}, {"renderer", m_home + "/omarchy-glance"}};
+    for (const auto &place : places) {
+        const QString prefix = place.first == "profiles" ? "profiles.json.backup-" : "touchbar.json.backup-";
+        for (const auto &info : QDir(place.second).entryInfoList({prefix + "*"}, QDir::Files | QDir::NoSymLinks, QDir::Time))
+            result.append(QVariantMap{{"id", info.fileName().mid(prefix.size())}, {"file", place.first},
+                                      {"time", info.lastModified().toString(Qt::ISODate)}, {"size", info.size()}});
+    }
+    return result;
+}
+
+bool Backend::restoreBackup(const QString &id) {
+    if (!QRegularExpression("^[A-Za-z0-9-]{1,80}$").match(id).hasMatch()) return fail(tr("Backup not found."));
+    const QString path = m_home + "/tbar/profiles.json";
+    QFile source(path + ".backup-" + id);
+    if (QFileInfo(source.fileName()).isSymLink() || !source.open(QIODevice::ReadOnly)) return fail(tr("Backup not found."));
+    const QJsonObject root = QJsonDocument::fromJson(source.readAll()).object();
+    QJsonArray scenes = root.value("profiles").toArray();
+    if (root.value("version").toInt() != 1 || scenes.isEmpty()) return fail(tr("The backup is not a valid profiles file."));
+    for (const auto &scene : scenes)
+        if (!scene.isObject() || scene.toObject().value("name").toString().isEmpty()
+            || !scene.toObject().value("buttons").isArray())
+            return fail(tr("The backup is not a valid profiles file."));
+    // The current scenes are backed up first, so a restore can itself be undone.
+    return save(scenes, qBound(0, root.value("selected").toInt(), int(scenes.size()) - 1), true);
+}
+
+QVariantList Backend::diagnose() const {
+    QVariantList checks;
+    const auto add = [&](const QString &id, const QString &status, const QString &message, const QString &fix = {}) {
+        QVariantMap check{{"id", id}, {"status", status}, {"message", message}};
+        if (!fix.isEmpty()) check.insert("fix", fix);
+        checks.append(check);
+    };
+    if (m_profiles.isEmpty()) {
+        add("profiles", "fail", m_message);
+        return checks;
+    }
+    add("profiles", "ok", tr("%1 layouts are valid.").arg(m_profiles.size()));
+    add("renderer", rendererAvailable() ? "ok" : "fail",
+        rendererAvailable() ? tr("The renderer omarchy-glance was found.") : tr("The renderer omarchy-glance was not found."));
+    const QString applied = appliedProfile();
+    QFile config(m_home + "/omarchy-glance/touchbar.json"), snapshotFile(m_home + "/tbar/original-renderer.json");
+    if (applied.isEmpty()) {
+        add("layout", "ok", tr("No layout from this app is on the Touch Bar yet."));
+    } else if (!config.open(QIODevice::ReadOnly) || !snapshotFile.open(QIODevice::ReadOnly)
+               || QJsonDocument::fromJson(snapshotFile.readAll()).object().value("appliedSha256").toString().toLatin1()
+                      != hash(config.readAll())) {
+        add("layout", "warn", tr("The Touch Bar layout was changed outside this app, so switching layouts and theme colours are paused."),
+            profiles().contains(applied) ? "tbar apply '" + QString(applied).replace("'", "'\\''") + "' --json" : QString());
+    } else {
+        add("layout", "ok", tr("On the Touch Bar now: %1").arg(applied));
+    }
+    bool themed = false, apps = false, wtype = false;
+    QStringList missing;
+    for (const auto &value : m_profiles) {
+        const QJsonObject scene = value.toObject();
+        themed = themed || themeStyles.contains(scene.value("theme").toString());
+        apps = apps || !scene.value("apps").toArray().isEmpty();
+        for (const QString key : {"screensaverImage", "backgroundImage"})
+            if (scene.contains(key) && !QFileInfo(scene.value(key).toString()).isFile()
+                && !missing.contains(scene.value(key).toString()))
+                missing.append(scene.value(key).toString());
+        for (const auto &item : scene.value("buttons").toArray())
+            wtype = wtype || item.toObject().value("command").toString().startsWith("wtype ");
+    }
+    if (!missing.isEmpty()) add("images", "warn", tr("Image not found: %1").arg(missing.join(", ")));
+    if (themed && !QFile::exists(m_home + "/omarchy/hooks/theme-set.d/tbar-theme-sync"))
+        add("theme-hook", "warn", tr("Layouts follow the Omarchy theme, but the theme hook is not installed."),
+            "omarchy hook install theme-set /usr/share/tbar/tbar-theme-sync");
+    if (wtype && QStandardPaths::findExecutable("wtype").isEmpty())
+        add("wtype", "warn", tr("Some buttons use wtype, which is not installed."));
+    if (QStandardPaths::findExecutable("notify-send").isEmpty())
+        add("notify-send", "warn", tr("notify-send is missing, so failures cannot be announced."));
+    if (apps) add("apps", "ok", tr("Some layouts are shown for particular applications."));
+    return checks;
+}
+
+QString Backend::problem() const {
+    for (const auto &check : diagnose())
+        if (check.toMap().value("status") != "ok") return check.toMap().value("message").toString();
+    return {};
+}
+
+bool Backend::problemFixable() const {
+    for (const auto &check : diagnose())
+        if (check.toMap().value("status") != "ok") return check.toMap().value("id") == "layout" && check.toMap().contains("fix");
+    return false;
+}
+
+bool Backend::fixProblem() { return problemFixable() && applyProfile(appliedProfile()); }
 
 bool Backend::addControl(const QString &kind) {
     if (!controls.contains(kind)) return false;
@@ -936,6 +1070,19 @@ QJsonObject Backend::rendererConfig() const {
             if (button.contains("temperature")) spec.insert("temperature", button.value("temperature").toBool());
         } else if (kind == "spacer") {
             spec = {{"id", "glance.spacer"}, {"size", button.value("width", 40).toInt()}};
+        } else if (kind == "text" || kind == "clock" || kind == "workspaces") {
+            // The renderer runs these itself, also on a locked screen; only the tap goes through the lock check.
+            const QString format = button.value("format", "%H:%M").toString();
+            const bool seconds = format.contains("%S") || format.contains("%s") || format.contains("%T");
+            spec = {{"id", id}, {"type", "command"},
+                    {"exec", kind == "text" ? button.value("command").toString()
+                             : kind == "clock" ? QString("date +'%1'").arg(format) : workspacesCommand},
+                    {"interval", kind == "text" ? button.value("interval", 5).toInt()
+                                 : kind == "clock" ? (seconds ? 1 : 5) : 2}};
+            if (button.contains("width")) spec.insert("width", button.value("width").toInt());
+            if (button.contains("tap"))
+                spec.insert("onTap", QString("'%1' action %2").arg(binary, QString::fromLatin1(
+                    button.value("tap").toString().toUtf8().toBase64())));
         } else if (kind == "button") {
             const QString command = QString("'%1' action %2").arg(binary, encoded);
             spec = QJsonObject{{"id", id}, {"type", "button"},
@@ -1038,6 +1185,7 @@ bool Backend::write(bool quick, bool manual) {
                                + "-" + QUuid::createUuid().toString(QUuid::WithoutBraces);
         if (!QFile::copy(path, backup))
             return fail(tr("Could not back up the existing renderer configuration."));
+        pruneBackups(m_home + "/omarchy-glance", "touchbar.json.backup-*");
     }
     QString error;
     const auto config = rendererConfig();

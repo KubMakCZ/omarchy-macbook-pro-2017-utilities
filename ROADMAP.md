@@ -20,7 +20,7 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   commitu `9461ffe` při kontrole.
 - Nainstalované balíčky: `tbar 0.1.0-5`, `t1bridge 0.1.12-1`,
   `t1bridge-dkms 0.1.12-1`, `t1bridge-omarchy 0.2.2-1`.
-- Zdroj `tbar` v repozitáři je `0.1.0-16` (přepínání scén, ovládací tlačítka, automatika podle aplikace, styly barev, vlastní Esc a ikony); nainstalován
+- Zdroj `tbar` v repozitáři je `0.1.0-17` (přepínání scén, ovládací tlačítka, automatika podle aplikace, styly barev, vlastní Esc a ikony); nainstalován
   2026-11-21.
 - Uživatelské služby `t1-touchbar.service` a `omarchy-glance.service` a
   systémová služba `omarchy-mbp-usb-power.service` byly při kontrole aktivní.
@@ -120,7 +120,14 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   [docs/TBAR-NAVRH.md](docs/TBAR-NAVRH.md) (2026-12-13): společný vzhled,
   nové uspořádání okna, stálý ovládací pruh, podscény s návratem, nabídka
   scén, nové druhy položek, úklid záloh, diagnostika, posuvníky a další.
-  Zatím jde jen o návrh; realizace žádného bodu nezačala.
+  Realizace začala 2026-12-13 prvním krokem (`tbar 0.1.0-17`):
+- [x] E6: položky `text`, `clock` a `workspaces`; prošly testy a náhled
+  rendereru, **na panelu nepotvrzeno**. Přepnutí plochy dotykem hotové není.
+- [x] E7 zčásti: editor drží 20 nejnovějších záloh každého druhu a umí
+  `tbar backups list` a `tbar backups restore`. Krok zpět v okně hotový není.
+- [x] E8: `tbar doctor`, pruh s upozorněním v okně a oznámení při selhání
+  přepnutí scény (nejvýše jednou za minutu); prošly testy, `doctor` vyzkoušen
+  na skutečné konfiguraci, pruh v okně jen testem.
 
 ## Touch Bar: vzhled a přizpůsobení (nápady uživatele, 2026-11-21)
 

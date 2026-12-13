@@ -22,7 +22,69 @@ private slots:
     void themedLayoutFollowsChangesSafely();
     void concurrentProfileEdits();
     void controlsAndSceneSwitching();
+    void textItemsBackupsAndDiagnosis();
 };
+
+void BackendTests::textItemsBackupsAndDiagnosis() {
+    QTemporaryDir tmp;
+    Backend model(tmp.path());
+    QVERIFY(model.addText("clock", "Cas", "", 5));
+    QVERIFY(model.addText("workspaces", "Plochy", "", 5));
+    QVERIFY(model.addText("text", "Uptime", "uptime -p", 60));
+    QVERIFY(!model.addText("text", "Empty", "  ", 5));
+    QVERIFY(!model.addText("text", "Slow", "true", 4000));
+    QVERIFY(!model.addText("ticker", "X", "true", 5));
+    const auto left = model.rendererConfig().value("layers").toObject().value("default").toObject()
+                          .value("left").toArray();
+    const QJsonObject clock = left[6].toObject(), spaces = left[7].toObject(), text = left[8].toObject();
+    QCOMPARE(clock.value("type").toString(), QString("command"));
+    QCOMPARE(clock.value("exec").toString(), QString("date +'%H:%M'"));
+    QVERIFY(spaces.value("exec").toString().startsWith("hyprctl workspaces -j"));
+    QCOMPARE(text.value("exec").toString(), QString("uptime -p"));
+    QCOMPARE(text.value("interval").toInt(), 60);
+    const auto valid = [](const char *json) {
+        return Backend::validateProfile(QJsonDocument::fromJson(json).object()).isEmpty();
+    };
+    const char *good = R"({"name":"x","buttons":[{"label":"t","kind":"text","command":"date","interval":900,"tap":"true"},{"label":"c","kind":"clock","format":"%H:%M:%S"}]})";
+    QVERIFY(valid(good));
+    for (const char *bad : {R"({"name":"x","buttons":[{"label":"c","kind":"clock","format":"%H'; rm -rf x"}]})",
+                            R"({"name":"x","buttons":[{"label":"c","kind":"clock","command":"date"}]})",
+                            R"({"name":"x","buttons":[{"label":"b","command":"true","tap":"true"}]})",
+                            R"({"name":"x","buttons":[{"label":"w","kind":"widget","command":"cpu","interval":61}]})"})
+        QVERIFY2(!valid(bad), bad);
+    // Nothing applied yet: only the missing renderer may be reported, never the layout.
+    for (const auto &check : model.diagnose())
+        QVERIFY(check.toMap().value("id") != "layout" || check.toMap().value("status") == "ok");
+    QVERIFY(model.apply());
+    QFile renderer(tmp.path() + "/omarchy-glance/touchbar.json");
+    QVERIFY(renderer.open(QIODevice::Append));
+    renderer.write(" ");
+    renderer.close();
+    QVariantMap layout;
+    for (const auto &check : model.diagnose())
+        if (check.toMap().value("id") == "layout") layout = check.toMap();
+    QCOMPARE(layout.value("status").toString(), QString("warn"));
+    QCOMPARE(layout.value("fix").toString(), QString("tbar apply 'Omarchy' --json"));
+    QVERIFY(model.problemFixable() || !model.rendererAvailable());
+    QVERIFY(model.applyProfile("Omarchy"));
+    for (const auto &check : model.diagnose())
+        QVERIFY(check.toMap().value("id") != "layout" || check.toMap().value("status") == "ok");
+    // Thirty saves with a backup leave only the newest twenty.
+    const QByteArray before = [&] { QFile f(tmp.path() + "/tbar/profiles.json"); f.open(QIODevice::ReadOnly); return f.readAll(); }();
+    for (int i = 0; i < 30; ++i) QVERIFY(model.setThemeStyle(i % 2 ? "auto" : "tinted", true));
+    QCOMPARE(QDir(tmp.path() + "/tbar").entryList({"profiles.json.backup-*"}).size(), 20);
+    int profileBackups = 0;
+    for (const auto &backup : model.backups()) profileBackups += backup.toMap().value("file") == "profiles";
+    QCOMPARE(profileBackups, 20);
+    // Restoring a backup brings back its exact scenes and keeps the current ones as a backup.
+    QVERIFY(QFile::copy(tmp.path() + "/tbar/profiles.json", tmp.path() + "/tbar/profiles.json.backup-known"));
+    QVERIFY(model.setThemeStyle("magenta", true));
+    QVERIFY(!model.restoreBackup("../profiles.json"));
+    QVERIFY(!model.restoreBackup("missing"));
+    QVERIFY(model.restoreBackup("known"));
+    QCOMPARE(model.themeStyle(), QString("auto"));
+    Q_UNUSED(before);
+}
 
 void BackendTests::controlsAndSceneSwitching() {
     QTemporaryDir tmp;
