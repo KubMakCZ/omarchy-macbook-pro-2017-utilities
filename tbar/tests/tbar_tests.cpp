@@ -124,6 +124,11 @@ void BackendTests::windowDrivesTheBackend() {
     QVERIFY(QFile::exists(tmp.path() + "/config/omarchy-glance/touchbar.json"));
     for (const auto &check : model.diagnose())
         QVERIFY(check.toMap().value("id") != "layout" || check.toMap().value("status") == "ok");
+    // "Restore original" brings back what was there before the first apply: here, nothing.
+    QVERIFY2(find("restoreConfirm"), "restoreConfirm");
+    QVERIFY(QMetaObject::invokeMethod(find("restoreConfirm"), "accept"));
+    QVERIFY2(!QFile::exists(tmp.path() + "/config/omarchy-glance/touchbar.json"), qPrintable(model.message()));
+    QCOMPARE(model.appliedProfile(), QString());
 }
 
 void BackendTests::commonAppearanceUpgradeAndStrip() {

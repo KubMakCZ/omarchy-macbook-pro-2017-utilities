@@ -859,6 +859,7 @@ ApplicationWindow {
     }
     Dialog {
         id: restoreConfirm
+        objectName: "restoreConfirm"
         anchors.centerIn: parent
         title: qsTr("Restore original layout?")
         modal: true
