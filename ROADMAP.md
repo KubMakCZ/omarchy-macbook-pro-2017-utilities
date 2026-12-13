@@ -123,7 +123,8 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   Realizace začala 2026-12-13 prvním krokem (`tbar 0.1.0-17`):
 - [x] E6: položky `text`, `clock` a `workspaces`; prošly testy a náhled
   rendereru. Na testovaném stroji mají hodiny všechny scény kromě `Ovladani`
-  (tam by se pravá část překryla s přehrávačem); **na panelu nepotvrzeno**.
+  (tam by se pravá část překryla s přehrávačem) a uživatel je na panelu
+  potvrdil; položky `text` a `workspaces` na panelu potvrzeny nejsou.
   Přepnutí plochy dotykem hotové není.
 - [x] E7 zčásti: editor drží 20 nejnovějších záloh každého druhu a umí
   `tbar backups list` a `tbar backups restore`. Krok zpět v okně hotový není.
