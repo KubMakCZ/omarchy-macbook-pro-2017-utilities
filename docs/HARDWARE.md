@@ -1,7 +1,7 @@
 # Hardware: stav, známé potíže a workaroundy
 
 Platí pro jeden **MacBookPro14,2 (13" 2017, Touch Bar, T1)**. Naposledy
-zkontrolováno 2026-11-20 s Omarchy 4.5.0, jádrem `7.2.15-1-omarchy`,
+zkontrolováno 2026-12-13 s Omarchy 4.6.1, jádrem `7.3.6-17-omarchy`,
 `t1bridge` a `t1bridge-dkms` 0.1.12-1 a `t1bridge-omarchy` 0.2.2-1. Starší
 pozorování nejsou důkazem současného stavu; vlastní stroj si ověř pomocí
 `bash setup.sh --check`. Podrobnosti se mění s verzí jádra, proto před zásahem
@@ -37,10 +37,13 @@ sestavené a nepoužívají se. Rozložení a zkratky popisuje [TIPY.md](../TIPY
 
 ## Zvuk
 
-Reproduktory i mikrofon podle uživatele fungují. Modul
-`snd_hda_codec_cs8409` byl nainstalován ručně mimo správu balíčků
-(`/lib/modules/<jádro>/updates/codecs/`), takže ho **nové jádro nemusí
-načíst**. Dlouhodobé řešení je otevřený úkol v [ROADMAP.md](../ROADMAP.md).
+Reproduktory i mikrofon podle uživatele fungují (potvrzeno s jádrem 7.2.15).
+Tehdy byl modul `snd_hda_codec_cs8409` nainstalován ručně mimo správu balíčků
+(`/lib/modules/<jádro>/updates/codecs/`). S jádrem `7.3.6-17-omarchy`
+(kontrola 2026-12-13) se načítá přímo z jádra
+(`kernel/sound/hda/codecs/cirrus/`), ruční kopie už neexistuje a systém vidí
+výstup „Built-in Audio“; **skutečný zvuk po této aktualizaci uživatel ještě
+nepotvrdil**.
 
 ## Touch Bar
 
@@ -222,6 +225,12 @@ pomáhá, uživatel zatím nepotvrdil. Odskoky delší prodleva neřeší a soft
 filtr odskoků v projektu není. Vzorek je malý, měření stojí za zopakování.
 
 ## Po aktualizaci jádra
+
+Aktualizace z jádra 7.2.15 na `7.3.6-17-omarchy` a z Omarchy 4.5.0 na 4.6.1
+(zkontrolováno 2026-12-13): `t1bridge-dkms` 0.1.12 se pro nové jádro sestavil,
+moduly `t1_cfgsel`, `appletbdrm` a `apple_t1_ncm` jsou načtené, služby Touch
+Baru běží, Wi-Fi je připojená a ochrana uspání i vazba víka zůstaly platné.
+Funkce na panelu a zvuk po aktualizaci uživatel zatím zvlášť nepotvrdil.
 
 Kompatibilita s budoucími jádry není zaručená. Aktualizuj přes
 `omarchy update` a **před restartem** ověř:

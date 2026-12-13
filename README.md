@@ -15,7 +15,7 @@ automatický instalátor a jiné modely MacBooku mohou vyžadovat jiné ovladač
 
 ## Stav na testovaném stroji
 
-Naposledy zkontrolováno 2026-11-20: Omarchy 4.5.0, jádro `7.2.15-1-omarchy`,
+Naposledy zkontrolováno 2026-12-13: Omarchy 4.6.1, jádro `7.3.6-17-omarchy`,
 T1Bridge 0.1.12. Podrobnosti, známé potíže a workaroundy jsou
 v [docs/HARDWARE.md](docs/HARDWARE.md).
 

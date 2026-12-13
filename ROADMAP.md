@@ -1,6 +1,7 @@
 # Plán a předání projektu
 
-Požadavky a plán zkontrolovány 2026-11-20; pozorovaný stav instalace níže.
+Požadavky a plán zkontrolovány 2026-11-20, stav stroje znovu 2026-12-13
+(jádro `7.3.6-17-omarchy`, Omarchy 4.6.1, viz [docs/HARDWARE.md](docs/HARDWARE.md)).
 Tento dokument shrnuje zadání a nápady z vývoje, aby na ně mohl navázat člověk
 nebo jiný AI agent. Nejde o slib podpory jiných modelů ani o důkaz, že je vše
 hotové. Novější skutečný stav ověř v kódu a Gitu.
@@ -112,6 +113,14 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   položek. Nynější limit je 12 položek plus automaticky doplněné Esc a Fn.
 - [ ] Ověřit nové pozice, styly a automatické změny tématu na fyzickém panelu
   včetně restartu. Nedělat to potichu změnou uživatelovy aktivní scény.
+
+## Touch Bar: další vývoj editoru
+
+- [ ] Návrhy se specifikací a kritérii hotovosti jsou v
+  [docs/TBAR-NAVRH.md](docs/TBAR-NAVRH.md) (2026-12-13): společný vzhled,
+  nové uspořádání okna, stálý ovládací pruh, podscény s návratem, nabídka
+  scén, nové druhy položek, úklid záloh, diagnostika, posuvníky a další.
+  Zatím jde jen o návrh; realizace žádného bodu nezačala.
 
 ## Touch Bar: vzhled a přizpůsobení (nápady uživatele, 2026-11-21)
 
@@ -256,6 +265,7 @@ novou připnutou revizi v `install-glance.sh`):
 | [docs/HARDWARE.md](docs/HARDWARE.md) | Stav hardwaru, známé potíže a workaroundy |
 | [CONTRIBUTING.md](CONTRIBUTING.md), `.github/ISSUE_TEMPLATE/` | Hlášení z jiných strojů a pravidla příspěvků |
 | [docs/T1BRIDGE-PLAN.md](docs/T1BRIDGE-PLAN.md) | Historie, záloha a neověřený návrat |
+| [docs/TBAR-NAVRH.md](docs/TBAR-NAVRH.md) | Návrhy a specifikace dalšího vývoje editoru (2026-12-13) |
 | `setup.sh`, `install-glance.sh`, `enable-glance.sh` | Jednotlivé instalační kroky |
 | `tbar/src/backend.cpp`, `main.cpp`, `Main.qml` | Logika scén, CLI a GUI |
 | [tbar/README.md](tbar/README.md) | Možnosti, bezpečnost a CLI editoru |
