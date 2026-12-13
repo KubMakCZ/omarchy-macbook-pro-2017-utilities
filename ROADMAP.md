@@ -135,7 +135,8 @@ Rozšíření podpory na jiné Macy se musí samostatně ověřit.
   místo tlačítek „Použít pro všechna rozložení“; ověřeno testy a snímkem okna.
   Skutečné scény jsou převedené, „Scena“ a hodiny jsou ve společném pruhu
   (scéna `Ovladani` ho má vypnutý) a export všech sedmi scén odpovídá náhledu
-  připravenému na kopii; **klikáním v okně a na panelu nepotvrzeno**.
+  připravenému na kopii. Uživatel společný pruh na panelu potvrdil; klikáním
+  v okně (přepínač „Jen toto rozložení“, úprava pruhu) potvrzeno není.
 - [x] E8: `tbar doctor`, pruh s upozorněním v okně a oznámení při selhání
   přepnutí scény (nejvýše jednou za minutu); prošly testy, `doctor` vyzkoušen
   na skutečné konfiguraci, pruh v okně jen testem.
